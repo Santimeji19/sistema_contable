@@ -1,0 +1,565 @@
+.pagina-inicio-cajera {
+  min-height: 100vh;
+  background-color: #CFCFCF;
+  color: #111827;
+  font-family: 'Inter', system-ui, sans-serif;
+  padding-bottom: 2rem;
+}
+
+/* Encabezado rojo fiel a Figma */
+.encabezado-rojo {
+  background-color: #C81E1E;
+  padding: 0.65rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.logo-mascota {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+}
+
+.acciones-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.boton-icono-header {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.boton-icono-header:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.boton-icono-header:active .icono-svg {
+  transform: scale(0.92);
+}
+
+.boton-icono-header svg {
+  width: 26px;
+  height: 26px;
+}
+
+.contador-campana {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #FACC15;
+  color: #78350F;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #C81E1E;
+}
+
+/* Contenedor principal */
+.contenedor-principal {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+/* Tarjetas blancas con borde rojo sutil (estilo Figma) */
+.tarjeta-figma {
+  background-color: #FFFFFF;
+  border: 1.5px solid #C81E1E;
+  border-radius: 16px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+  padding: 1rem;
+}
+
+/* Tarjeta Contexto */
+.tarjeta-contexto {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+}
+
+.datos-contexto p {
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.etiqueta-roja {
+  color: #C81E1E;
+  font-weight: 800;
+}
+
+/* Tarjeta Traslados de Mercancía por Confirmar (amarilla de Figma) */
+.tarjeta-traslados {
+  background-color: #FFFBEB;
+  border: 1.5px solid #EAB308;
+  border-radius: 16px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.1);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cabecera-traslados {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #B45309;
+}
+
+.cabecera-traslados h2 {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.subtitulo-traslados {
+  font-size: 0.78rem;
+  color: #A16207;
+  line-height: 1.35;
+}
+
+.pill-pendiente {
+  align-self: flex-start;
+  background-color: #FDE047;
+  color: #854D0E;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+}
+
+.lista-traslados {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: 0.25rem;
+}
+
+.item-traslado {
+  background-color: #FFFFFF;
+  border: 1px solid #FACC15;
+  border-radius: 12px;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fila-superior-traslado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+}
+
+.peso-rojo {
+  color: #C81E1E;
+  font-weight: 800;
+}
+
+.pill-origen {
+  background-color: #FEF08A;
+  color: #854D0E;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.meta-traslado {
+  font-size: 0.74rem;
+  color: #374151;
+}
+
+.acciones-traslado {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}
+
+.btn-traslado-rechazar,
+.btn-traslado-aprobar {
+  min-height: 38px;
+  border: none;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-traslado-rechazar {
+  background-color: #D1D5DB;
+  color: #FFFFFF;
+}
+
+.btn-traslado-aprobar {
+  background-color: #C81E1E;
+  color: #FFFFFF;
+}
+
+/* Tarjeta Base del día */
+.tarjeta-base {
+  text-align: center;
+  padding: 1rem 1.25rem;
+  width: 82%;
+  margin: 0 auto;
+}
+
+.titulo-rojo-centrado {
+  color: #C81E1E;
+  font-size: 1.2rem;
+  font-weight: 800;
+  text-align: center;
+  margin-bottom: 0.6rem;
+}
+
+.valor-base {
+  font-size: 2rem;
+  font-weight: 800;
+  color: #000000;
+}
+
+.campo-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Botones rojos independientes (Acciones) */
+.grid-botones-rojos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.85rem;
+}
+
+.boton-accion-rojo {
+  background-color: #C81E1E;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 14px;
+  min-height: 112px;
+  padding: 0.9rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  box-shadow: 0 3px 6px rgba(185, 28, 28, 0.25);
+  transition: transform 0.1s, background-color 0.15s;
+}
+
+.boton-accion-rojo:hover {
+  background-color: #A61B1B;
+}
+
+.boton-accion-rojo:hover .icono-svg {
+  transform: scale(1.06);
+}
+
+.boton-accion-rojo:active {
+  transform: scale(0.98);
+}
+
+.boton-accion-rojo span:not(.icono-svg) {
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* Resumen cuadre (filas píldora fieles a Figma) */
+.lista-pildoras-cuadre {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fila-cuadre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+}
+
+.fila-cxc {
+  background-color: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #991B1B;
+}
+
+.fila-transferencias {
+  background-color: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1D4ED8;
+}
+
+.fila-salidas {
+  background-color: #FEFCE8;
+  border-color: #FDE047;
+  color: #A16207;
+}
+
+.fila-efectivo {
+  background-color: #FAF5FF;
+  border-color: #D8B4FE;
+  color: #6B21A8;
+}
+
+.fila-total {
+  margin-top: 0.65rem;
+  background-color: #FFF7ED;
+  border-color: #FDBA74;
+  color: #C2410C;
+}
+
+.accesos-pie-resumen {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #E5E7EB;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.enlace-secundario,
+.enlace-primario {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enlace-secundario {
+  background-color: #F3F4F6;
+  color: #374151;
+  border: 1px solid #D1D5DB;
+}
+
+.enlace-primario {
+  background-color: #C81E1E;
+  color: #FFFFFF;
+}
+
+/* Modales estilo Figma */
+.fondo-modal {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 60;
+}
+
+.modal-figma {
+  width: 100%;
+  max-width: 370px;
+  background-color: #FFFFFF;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.25);
+}
+
+.header-modal-rojo {
+  background-color: #C81E1E;
+  color: #FFFFFF;
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.header-con-accion {
+  justify-content: space-between;
+}
+
+.titulo-modal-con-icono {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.header-modal-rojo h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.btn-texto-blanco {
+  background: rgba(255, 255, 255, 0.2);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 8px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cuerpo-modal-figma {
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.grupo-campo-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.grupo-campo-modal label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #C81E1E;
+}
+
+.grupo-campo-modal input,
+.grupo-campo-modal select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid #374151;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-family: inherit;
+  color: #111827;
+  background-color: #FFFFFF;
+}
+
+.caja-detalle-novedad {
+  border: 1.5px solid #C81E1E;
+  border-radius: 12px;
+  padding: 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.botones-modal-figma {
+  display: grid;
+  grid-template-columns: 0.8fr 1.4fr;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.btn-modal-cancelar,
+.btn-modal-confirmar {
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-modal-cancelar {
+  background-color: #D1D5DB;
+  color: #FFFFFF;
+}
+
+.btn-modal-confirmar {
+  background-color: #C81E1E;
+  color: #FFFFFF;
+}
+
+.ancho-completo {
+  width: 100%;
+  color: #374151;
+}
+
+.texto-confirmacion {
+  font-size: 0.9rem;
+  color: #374151;
+  line-height: 1.45;
+}
+
+/* Lista de notificaciones de carne */
+.modal-notificaciones {
+  max-width: 410px;
+}
+
+.lista-notificaciones {
+  max-height: 320px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.item-notificacion {
+  border: 1px solid #E5E7EB;
+  border-left: 4px solid #C81E1E;
+  border-radius: 10px;
+  padding: 0.7rem 0.8rem;
+  background-color: #FFFBFB;
+}
+
+.item-notificacion.leida {
+  border-left-color: #9CA3AF;
+  background-color: #F9FAFB;
+}
+
+.noti-cabecera {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #C81E1E;
+}
+
+.item-notificacion.leida .noti-cabecera {
+  color: #4B5563;
+}
+
+.noti-producto {
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin: 0.2rem 0;
+}
+
+.noti-detalle {
+  font-size: 0.78rem;
+  color: #4B5563;
+}
+
+.oculto {
+  display: none !important;
+}

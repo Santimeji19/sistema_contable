@@ -1,0 +1,130 @@
+/* =========================================================
+   SISTEMA UNIFICADO DE ICONOS SVG (mask-image)
+   Conserva los archivos originales en frontend/svg/ intactos
+   y permite controlar color, tamaño y estados desde CSS.
+   ========================================================= */
+
+.icono-svg {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+/* Tamaños estandarizados */
+.icono-sm { width: 18px; height: 18px; }
+.icono-md { width: 24px; height: 24px; }
+.icono-lg { width: 32px; height: 32px; }
+.icono-accion { width: 42px; height: 42px; }
+
+/* Colores utilitarios de la paleta */
+.icono-blanco { color: #FFFFFF; }
+.icono-rojo { color: #C81E1E; }
+.icono-oscuro { color: #111827; }
+.icono-alerta { color: #B45309; }
+
+/* Rutas exactas a tus archivos originales (frontend/svg/) */
+.icono-advertencia {
+  -webkit-mask-image: url("../svg/advertencia.svg");
+  mask-image: url("../svg/advertencia.svg");
+}
+.icono-busqueda {
+  -webkit-mask-image: url("../svg/busqueda.svg");
+  mask-image: url("../svg/busqueda.svg");
+}
+.icono-caja {
+  -webkit-mask-image: url("../svg/caja.svg");
+  mask-image: url("../svg/caja.svg");
+}
+.icono-calculadora {
+  -webkit-mask-image: url("../svg/calculadora.svg");
+  mask-image: url("../svg/calculadora.svg");
+}
+.icono-calendario {
+  -webkit-mask-image: url("../svg/calendario.svg");
+  mask-image: url("../svg/calendario.svg");
+}
+.icono-carbe {
+  -webkit-mask-image: url("../svg/carbe.svg");
+  mask-image: url("../svg/carbe.svg");
+}
+.icono-casa {
+  -webkit-mask-image: url("../svg/casa.svg");
+  mask-image: url("../svg/casa.svg");
+}
+.icono-cuentas-pagar {
+  -webkit-mask-image: url("../svg/cuentas por pagar.svg");
+  mask-image: url("../svg/cuentas por pagar.svg");
+}
+.icono-cxc {
+  -webkit-mask-image: url("../svg/cxc.svg");
+  mask-image: url("../svg/cxc.svg");
+}
+.icono-doble-chulo {
+  -webkit-mask-image: url("../svg/doble chulo.svg");
+  mask-image: url("../svg/doble chulo.svg");
+}
+.icono-edit {
+  -webkit-mask-image: url("../svg/edit.svg");
+  mask-image: url("../svg/edit.svg");
+}
+.icono-exclamacion {
+  -webkit-mask-image: url("../svg/exclamacion.svg");
+  mask-image: url("../svg/exclamacion.svg");
+}
+.icono-factura {
+  -webkit-mask-image: url("../svg/factura.svg");
+  mask-image: url("../svg/factura.svg");
+}
+.icono-monedas {
+  -webkit-mask-image: url("../svg/monedas.svg");
+  mask-image: url("../svg/monedas.svg");
+}
+.icono-nomina {
+  -webkit-mask-image: url("../svg/nomina.svg");
+  mask-image: url("../svg/nomina.svg");
+}
+.icono-notificacion {
+  -webkit-mask-image: url("../svg/notificacion.svg");
+  mask-image: url("../svg/notificacion.svg");
+}
+.icono-nueva-factura {
+  -webkit-mask-image: url("../svg/nueva factura.svg");
+  mask-image: url("../svg/nueva factura.svg");
+}
+.icono-pagos {
+  -webkit-mask-image: url("../svg/pagos.svg");
+  mask-image: url("../svg/pagos.svg");
+}
+.icono-proveedor {
+  -webkit-mask-image: url("../svg/proveedor.svg");
+  mask-image: url("../svg/proveedor.svg");
+}
+.icono-rotacion {
+  -webkit-mask-image: url("../svg/rotación.svg");
+  mask-image: url("../svg/rotación.svg");
+}
+.icono-salidas {
+  -webkit-mask-image: url("../svg/salidas.svg");
+  mask-image: url("../svg/salidas.svg");
+}
+.icono-shop {
+  -webkit-mask-image: url("../svg/shop.svg");
+  mask-image: url("../svg/shop.svg");
+}
+.icono-transferencia {
+  -webkit-mask-image: url("../svg/transferencia.svg");
+  mask-image: url("../svg/transferencia.svg");
+}
+.icono-usuario-super {
+  -webkit-mask-image: url("../svg/usaurio super.svg");
+  mask-image: url("../svg/usaurio super.svg");
+}

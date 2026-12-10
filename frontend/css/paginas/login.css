@@ -1,0 +1,227 @@
+/* ==========================================================================
+   PANTALLA DE INICIO DE SESIÓN (RF-001)
+   Enfoque Mobile-First, sobrio y corporativo
+   ========================================================================== */
+
+.pagina-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--espacio-4);
+  background-color: var(--color-fondo);
+}
+
+.contenedor-login {
+  width: 100%;
+  max-width: 400px;
+}
+
+.tarjeta-login {
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-lg);
+  box-shadow: var(--sombra-tarjeta);
+  padding: var(--espacio-6);
+}
+
+/* Encabezado y logo */
+.encabezado-login {
+  text-align: center;
+  margin-bottom: var(--espacio-6);
+}
+
+.logo-login {
+  width: 155px;
+  height: auto;
+  margin: 0 auto var(--espacio-4);
+  object-fit: contain;
+}
+
+.titulo-login {
+  font-size: var(--texto-xl);
+  font-weight: 700;
+  color: var(--color-texto-principal);
+  letter-spacing: -0.02em;
+}
+
+.subtitulo-login {
+  font-size: var(--texto-sm);
+  color: var(--color-texto-secundario);
+  margin-top: var(--espacio-1);
+}
+
+/* Alerta de error discreta y clara */
+.alerta-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--espacio-2);
+  padding: var(--espacio-3);
+  margin-bottom: var(--espacio-4);
+  background-color: var(--color-error-fondo);
+  border: 1px solid var(--color-error-borde);
+  border-radius: var(--radio-sm);
+  color: var(--color-error);
+  font-size: var(--texto-sm);
+  line-height: 1.4;
+}
+
+.icono-alerta {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* Formulario y campos */
+.formulario-login {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-4);
+}
+
+.grupo-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.etiqueta-campo {
+  font-size: var(--texto-sm);
+  font-weight: 600;
+  color: var(--color-texto-principal);
+}
+
+.campo-con-icono {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.icono-izquierdo {
+  position: absolute;
+  left: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--color-texto-secundario);
+  pointer-events: none;
+}
+
+.campo-entrada {
+  width: 100%;
+  min-height: var(--altura-tactil);
+  padding: 0 14px 0 42px;
+  background-color: var(--color-superficie);
+  border: 1px solid var(--color-borde-campo);
+  border-radius: var(--radio-md);
+  color: var(--color-texto-principal);
+  font-size: var(--texto-base);
+  transition: border-color var(--transicion-rapida), box-shadow var(--transicion-rapida);
+}
+
+.campo-entrada.con-boton-derecho {
+  padding-right: 48px;
+}
+
+.campo-entrada::placeholder {
+  color: #94A3B8;
+}
+
+.campo-entrada:focus {
+  outline: none;
+  border-color: var(--color-marca);
+  box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.12);
+}
+
+/* Botón mostrar/ocultar contraseña (área táctil accesible) */
+.boton-ojo {
+  position: absolute;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radio-sm);
+  color: var(--color-texto-secundario);
+  cursor: pointer;
+  transition: color var(--transicion-rapida), background-color var(--transicion-rapida);
+}
+
+.boton-ojo:hover {
+  color: var(--color-texto-principal);
+  background-color: var(--color-superficie-sutil);
+}
+
+.icono-ojo {
+  width: 20px;
+  height: 20px;
+}
+
+/* Botón principal de acceso */
+.boton-primario {
+  width: 100%;
+  min-height: var(--altura-tactil);
+  margin-top: var(--espacio-2);
+  padding: 0 var(--espacio-5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  background-color: var(--color-marca);
+  color: var(--color-texto-inverso);
+  border: none;
+  border-radius: var(--radio-md);
+  font-size: var(--texto-base);
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--sombra-suave);
+  transition: background-color var(--transicion-rapida), transform 0.1s ease;
+}
+
+.boton-primario:hover {
+  background-color: var(--color-marca-hover);
+}
+
+.boton-primario:active {
+  transform: scale(0.99);
+}
+
+.boton-primario:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Spinner discreto para estado de carga */
+.indicador-carga {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #FFFFFF;
+  border-radius: 50%;
+  animation: girar 0.7s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Pie discreto */
+.pie-login {
+  margin-top: var(--espacio-6);
+  padding-top: var(--espacio-4);
+  border-top: 1px solid var(--color-borde);
+  text-align: center;
+  font-size: var(--texto-xs);
+  color: var(--color-texto-secundario);
+}
+
+/* Ajuste para pantallas tablet / escritorio */
+@media (min-width: 640px) {
+  .tarjeta-login {
+    padding: var(--espacio-8);
+  }
+}

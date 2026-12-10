@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inicio Cajero — Carnes Rebarato</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/componentes.css">
+  <link rel="stylesheet" href="../../css/paginas/inicio_cajera.css">
+</head>
+<body class="pagina-inicio-cajera">
+
+  <!-- Encabezado superior rojo fiel a Figma -->
+  <header class="encabezado-rojo">
+    <div class="marca-encabezado">
+      <img src="../../images/naranja_carro.png" alt="Carnes Rebarato" class="logo-mascota">
+    </div>
+
+    <div class="acciones-encabezado">
+      <!-- Campana de notificaciones de movimientos de carne -->
+      <button type="button" id="boton-notificaciones-carne" class="boton-icono-header" aria-label="Notificaciones de movimientos de carne">
+        <span class="icono-svg icono-md icono-notificacion" aria-hidden="true"></span>
+        <span id="contador-campana" class="contador-campana oculto">0</span>
+      </button>
+
+      <!-- Botón cerrar sesión -->
+      <button type="button" id="boton-abrir-salir" class="boton-icono-header" aria-label="Cerrar sesión">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H9m4 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="contenedor-principal">
+
+    <!-- Tarjeta 1: Contexto SEDE / CAJA / CAJERO -->
+    <section class="tarjeta-figma tarjeta-contexto" aria-label="Información del turno">
+      <span class="icono-svg icono-lg icono-oscuro icono-caja" aria-hidden="true"></span>
+      <div class="datos-contexto">
+        <p><span class="etiqueta-roja">SEDE:</span> <strong id="nombre-sede">—</strong></p>
+        <p><span class="etiqueta-roja">CAJA:</span> <strong id="nombre-caja">—</strong></p>
+        <p><span class="etiqueta-roja">CAJERO:</span> <strong id="nombre-cajera">—</strong></p>
+      </div>
+    </section>
+
+    <!-- Tarjeta de Notificación: Traslados de Mercancía por Confirmar -->
+    <section id="seccion-traslados" class="tarjeta-traslados oculto" aria-labelledby="titulo-traslados">
+      <div class="cabecera-traslados">
+        <span class="icono-svg icono-md icono-alerta icono-notificacion" aria-hidden="true"></span>
+        <h2 id="titulo-traslados">Traslados de Mercancía por Confirmar</h2>
+      </div>
+      <p class="subtitulo-traslados">
+        Verifica físicamente el producto recibido y confirma o reporta novedad.
+      </p>
+      <span id="badge-pendientes-traslado" class="pill-pendiente">1 Pendiente</span>
+
+      <div id="lista-traslados-pendientes" class="lista-traslados"></div>
+    </section>
+
+    <!-- Tarjeta 2: Base del dia -->
+    <section class="tarjeta-figma tarjeta-base" aria-label="Base del día">
+      <h2 class="titulo-rojo-centrado">Base del dia</h2>
+      <p id="monto-base-inicial" class="valor-base campo-tabular">$ 0</p>
+    </section>
+
+    <!-- Tarjeta 3: Acciones (4 botones independientes con tus SVG originales) -->
+    <section class="tarjeta-figma tarjeta-acciones" aria-labelledby="titulo-acciones">
+      <h2 id="titulo-acciones" class="titulo-rojo-centrado">Acciones</h2>
+
+      <div class="grid-botones-rojos">
+        <button type="button" class="boton-accion-rojo" data-modal="modal-cxc">
+          <span class="icono-svg icono-accion icono-cxc" aria-hidden="true"></span>
+          <span>CXC</span>
+        </button>
+
+        <button type="button" class="boton-accion-rojo" data-modal="modal-transferencia">
+          <span class="icono-svg icono-accion icono-transferencia" aria-hidden="true"></span>
+          <span>Transferencias</span>
+        </button>
+
+        <button type="button" class="boton-accion-rojo" data-modal="modal-efectivo">
+          <span class="icono-svg icono-accion icono-monedas" aria-hidden="true"></span>
+          <span>Efectivo</span>
+        </button>
+
+        <button type="button" class="boton-accion-rojo" data-modal="modal-salidas">
+          <span class="icono-svg icono-accion icono-salidas" aria-hidden="true"></span>
+          <span>Salidas</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Tarjeta 4: Entrada y salida + Factura Proveedores -->
+    <section class="tarjeta-figma tarjeta-acciones-secundarias" aria-label="Otras acciones operativas">
+      <div class="grid-botones-rojos">
+        <button type="button" class="boton-accion-rojo" data-modal="modal-entrada-salida">
+          <span class="icono-svg icono-accion icono-carbe" aria-hidden="true"></span>
+          <span>Entrada y salida</span>
+        </button>
+
+        <button type="button" class="boton-accion-rojo" data-modal="modal-factura-proveedores">
+          <span class="icono-svg icono-accion icono-nueva-factura" aria-hidden="true"></span>
+          <span>Factura Proveedores</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Tarjeta 5: Resumen cuadre -->
+    <section class="tarjeta-figma tarjeta-resumen" aria-labelledby="titulo-resumen-cuadre">
+      <h2 id="titulo-resumen-cuadre" class="titulo-rojo-centrado">Resumen cuadre</h2>
+
+      <div class="lista-pildoras-cuadre">
+        <div class="fila-cuadre fila-cxc">
+          <span>CXC:</span>
+          <strong id="resumen-cxc" class="campo-tabular">$ 0</strong>
+        </div>
+        <div class="fila-cuadre fila-transferencias">
+          <span>Transferencias:</span>
+          <strong id="resumen-transferencias" class="campo-tabular">$ 0</strong>
+        </div>
+        <div class="fila-cuadre fila-salidas">
+          <span>Salidas:</span>
+          <strong id="resumen-salidas" class="campo-tabular">$ 0</strong>
+        </div>
+        <div class="fila-cuadre fila-efectivo">
+          <span>Efectivo:</span>
+          <strong id="resumen-efectivo" class="campo-tabular">$ 0</strong>
+        </div>
+
+        <div class="fila-cuadre fila-total">
+          <span>TOTAL:</span>
+          <strong id="resumen-total" class="campo-tabular">$ 0</strong>
+        </div>
+      </div>
+
+      <div class="accesos-pie-resumen">
+        <a href="./historial_turno.html" class="enlace-secundario">Historial de cuadre</a>
+        <a href="./cierre_turno.html" class="enlace-primario">Cerrar turno</a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODALES DE OPERACIONES ==================== -->
+
+  <!-- Modal: CXC -->
+  <div id="modal-cxc" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-cxc" aria-hidden="true"></span>
+        <h3>CXC</h3>
+      </header>
+      <form id="form-cxc" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="cxc-cliente">Cliente deudor *</label>
+          <input type="text" id="cxc-cliente" placeholder="Ej: cxc mamona" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="cxc-factura">N° Factura *</label>
+          <input type="text" id="cxc-factura" placeholder="Ej: 217671" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="cxc-monto">Monto fiado (COP) *</label>
+          <input type="text" id="cxc-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="cxc-saldo-favor">Saldo a Favor (COP)</label>
+          <input type="text" id="cxc-saldo-favor" inputmode="numeric" class="campo-cop" placeholder="$ 0">
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Transferencia -->
+  <div id="modal-transferencia" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-transferencia" aria-hidden="true"></span>
+        <h3>Transferencia</h3>
+      </header>
+      <form id="form-transferencia" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="transf-banco">Plataforma Destino *</label>
+          <select id="transf-banco" required>
+            <option value="">Seleccione El Banco</option>
+            <option value="Nequi">Nequi</option>
+            <option value="Daviplata">Daviplata</option>
+            <option value="Bancolombia">Bancolombia</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="transf-monto">Monto (COP) *</label>
+          <input type="text" id="transf-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="transf-obs">Observación</label>
+          <input type="text" id="transf-obs" placeholder="Ej: 50mil en nequi">
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Efectivo -->
+  <div id="modal-efectivo" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-monedas" aria-hidden="true"></span>
+        <h3>Efectivo</h3>
+      </header>
+      <form id="form-efectivo" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="efec-concepto">Concepto *</label>
+          <select id="efec-concepto" required>
+            <option value="">Seleccione concepto</option>
+            <option value="Abono cliente">Abono de cliente</option>
+            <option value="Ingreso efectivo">Ingreso de efectivo</option>
+          </select>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="efec-monto">Monto (COP) *</label>
+          <input type="text" id="efec-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="efec-obs">Observación</label>
+          <input type="text" id="efec-obs" placeholder="Ej: Abono en efectivo">
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Salidas -->
+  <div id="modal-salidas" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-salidas" aria-hidden="true"></span>
+        <h3>Salidas</h3>
+      </header>
+      <form id="form-salidas" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="salida-categoria">Categoría *</label>
+          <select id="salida-categoria" required>
+            <option value="">Seleccione quien retira</option>
+            <option value="Entrega a administración">Entrega a administración</option>
+            <option value="Retiro de socio">Retiro de socio</option>
+            <option value="Devolución a cliente">Devolución a cliente</option>
+          </select>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="salida-monto">Monto (COP) *</label>
+          <input type="text" id="salida-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="salida-beneficiario">Beneficiario *</label>
+          <input type="text" id="salida-beneficiario" placeholder="Ej: Administración sede" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="salida-obs">Observación cajera</label>
+          <input type="text" id="salida-obs" placeholder="Ej: Salida de angie">
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Entrada y salida (Movimientos de carne) -->
+  <div id="modal-entrada-salida" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-carbe" aria-hidden="true"></span>
+        <h3>Entrada y salida</h3>
+      </header>
+      <form id="form-entrada-salida" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="carne-tipo">Tipo de movimiento *</label>
+          <select id="carne-tipo" required>
+            <option value="Traslado de carne">Traslado de carne</option>
+            <option value="Ingreso de carne">Ingreso de carne</option>
+            <option value="Salida de carne">Salida de carne</option>
+          </select>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="carne-sede">Sede Destino *</label>
+          <select id="carne-sede" required>
+            <option value="">Seleccionar sede</option>
+            <option value="Sede 26">Sede 26</option>
+            <option value="Sede 27">Sede 27</option>
+          </select>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="carne-peso">Peso (Kg) *</label>
+          <input type="text" id="carne-peso" placeholder="Ej: 30 kg" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="carne-corte">Corte (Pieza) *</label>
+          <input type="text" id="carne-corte" placeholder="Ej: Espinazo" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="carne-obs">Observación</label>
+          <input type="text" id="carne-obs" placeholder="Ej: Salida para la 26">
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Factura Proveedores -->
+  <div id="modal-factura-proveedores" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-nueva-factura" aria-hidden="true"></span>
+        <h3>Factura Proveedores</h3>
+      </header>
+      <form id="form-factura-proveedores" class="cuerpo-modal-figma">
+        <div class="grupo-campo-modal">
+          <label for="prov-nombre">Proveedor *</label>
+          <input type="text" id="prov-nombre" placeholder="Ej: Santipollo S.A.S." required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="prov-factura">N° Factura / Remisión *</label>
+          <input type="text" id="prov-factura" placeholder="Ej: RM-4290" required>
+        </div>
+        <div class="grupo-campo-modal">
+          <label for="prov-monto">Monto (COP) *</label>
+          <input type="text" id="prov-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Reportar Novedad -->
+  <div id="modal-reportar-novedad" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-advertencia" aria-hidden="true"></span>
+        <h3>Reportar Novedad</h3>
+      </header>
+      <form id="form-reportar-novedad" class="cuerpo-modal-figma">
+        <div id="detalle-traslado-novedad" class="caja-detalle-novedad"></div>
+        <div class="grupo-campo-modal">
+          <label for="novedad-observacion">Observación</label>
+          <input type="text" id="novedad-observacion" placeholder="Ej: No llego con el peso correcto" required>
+        </div>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
+          <button type="submit" class="btn-modal-confirmar">✓</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Panel de Notificaciones de Movimientos de Carne -->
+  <div id="modal-notificaciones-carne" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma modal-notificaciones">
+      <header class="header-modal-rojo header-con-accion">
+        <div class="titulo-modal-con-icono">
+          <span class="icono-svg icono-sm icono-notificacion" aria-hidden="true"></span>
+          <h3>Movimientos de Carne</h3>
+        </div>
+        <button type="button" id="boton-marcar-leidas" class="btn-texto-blanco">Marcar revisadas</button>
+      </header>
+      <div class="cuerpo-modal-figma">
+        <div id="lista-notificaciones-carne" class="lista-notificaciones"></div>
+        <button type="button" class="btn-modal-cancelar ancho-completo" data-cerrar-modal>Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cerrar Sesión -->
+  <div id="modal-cerrar-sesion" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <h3>¿Cerrar Sesión?</h3>
+      </header>
+      <div class="cuerpo-modal-figma">
+        <p class="texto-confirmacion">Se cerrará tu acceso actual en este dispositivo. Tu turno seguirá abierto.</p>
+        <div class="botones-modal-figma">
+          <button type="button" class="btn-modal-cancelar" data-cerrar-modal>Cancelar</button>
+          <button type="button" id="boton-confirmar-salir" class="btn-modal-confirmar">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/cajera/inicio.js"></script>
+</body>
+</html>

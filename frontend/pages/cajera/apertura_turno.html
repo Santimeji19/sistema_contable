@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apertura de Turno — Carnes Rebarato</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/componentes.css">
+  <link rel="stylesheet" href="../../css/paginas/apertura_turno.css">
+</head>
+<body class="pagina-apertura">
+
+  <!-- Encabezado rojo fiel a Figma -->
+  <header class="encabezado-apertura">
+    <div class="marca-apertura">
+      <img src="../../images/naranja_carro.png" alt="Carnes Rebarato" class="logo-mascota">
+      <div class="saludo-encabezado">
+        <span class="etiqueta-saludo">Bienvenido(a)</span>
+        <h1 id="nombre-cajera" class="titulo-cajera">Cargando...</h1>
+      </div>
+    </div>
+    <button type="button" id="boton-cerrar-sesion" class="boton-salir" aria-label="Cerrar sesión">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H9m4 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1" />
+      </svg>
+    </button>
+  </header>
+
+  <main class="contenedor-apertura">
+    <section class="tarjeta-apertura" aria-label="Formulario de apertura de turno">
+
+      <!-- Alerta de validación -->
+      <div id="alerta-apertura" class="alerta-error oculto" role="alert" aria-live="polite">
+        <span class="icono-svg icono-sm icono-exclamacion" aria-hidden="true"></span>
+        <span id="texto-alerta-apertura"></span>
+      </div>
+
+      <form id="formulario-apertura" class="formulario-apertura" novalidate>
+
+        <!-- Campo: Sede -->
+        <div class="grupo-campo">
+          <label for="select-sede" class="etiqueta-campo">Sede</label>
+          <div class="campo-con-icono">
+            <span class="icono-svg icono-md icono-campo icono-shop" aria-hidden="true"></span>
+            <select id="select-sede" name="id_sede" class="campo-entrada con-icono" required>
+              <option value="">Seleccione la sede</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Campo: Caja -->
+        <div class="grupo-campo">
+          <label for="select-caja" class="etiqueta-campo">Caja</label>
+          <div class="campo-con-icono">
+            <span class="icono-svg icono-md icono-campo icono-caja" aria-hidden="true"></span>
+            <select id="select-caja" name="id_caja" class="campo-entrada con-icono" required>
+              <option value="">Seleccione la caja</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Campo: Base del dia -->
+        <div class="grupo-campo">
+          <label for="input-base-inicial" class="etiqueta-campo">Base del dia</label>
+          <div class="campo-con-icono">
+            <span class="icono-svg icono-md icono-campo icono-monedas" aria-hidden="true"></span>
+            <input
+              type="text"
+              id="input-base-inicial"
+              name="base_inicial"
+              class="campo-entrada con-icono campo-tabular"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="Ingrese la base"
+              required
+            >
+          </div>
+          <small class="texto-ayuda">Efectivo físico inicial en la gaveta (COP).</small>
+        </div>
+
+        <button type="submit" id="boton-revisar-apertura" class="boton-primario">
+          <span>Abrir Turno</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Modal de confirmación de apertura -->
+  <div id="modal-confirmar-apertura" class="fondo-modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-apertura">
+    <div class="caja-modal">
+      <header class="encabezado-modal">
+        <span class="icono-svg icono-sm icono-caja" aria-hidden="true"></span>
+        <h3 id="titulo-modal-apertura">Confirmar apertura de turno</h3>
+      </header>
+
+      <div class="cuerpo-modal">
+        <p class="descripcion-modal">Verifica que los datos sean correctos antes de iniciar tu jornada:</p>
+
+        <dl class="resumen-datos">
+          <div class="fila-resumen">
+            <dt>Responsable</dt>
+            <dd id="resumen-responsable">—</dd>
+          </div>
+          <div class="fila-resumen">
+            <dt>Sede</dt>
+            <dd id="resumen-sede">—</dd>
+          </div>
+          <div class="fila-resumen">
+            <dt>Caja</dt>
+            <dd id="resumen-caja">—</dd>
+          </div>
+          <div class="fila-resumen fila-destacada">
+            <dt>Base del dia</dt>
+            <dd id="resumen-base" class="campo-tabular">$ 0</dd>
+          </div>
+        </dl>
+      </div>
+
+      <footer class="pie-modal">
+        <button type="button" id="boton-cancelar-modal" class="boton-secundario">Corregir</button>
+        <button type="button" id="boton-confirmar-modal" class="boton-primario">Confirmar</button>
+      </footer>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/cajera/apertura_turno.js"></script>
+</body>
+</html>

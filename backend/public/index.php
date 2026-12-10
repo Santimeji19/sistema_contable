@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '../core/db.php';
 
 $pdo = getDBConnection();
 $stmt = $pdo->query("SELECT * FROM roles");

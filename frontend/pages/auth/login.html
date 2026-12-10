@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar Sesión — Carnes Rebarato</title>
+
+  <!-- Tipografía corporativa Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Hojas de estilo modulares -->
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/paginas/login.css">
+</head>
+<body class="pagina-login">
+
+  <main class="contenedor-login">
+    <section class="tarjeta-login" aria-labelledby="titulo-login">
+
+      <!-- Encabezado con el logo original -->
+      <header class="encabezado-login">
+        <img
+          src="../../images/naranja_carro.png"
+          alt="Logo Carnes Rebarato"
+          class="logo-login"
+        >
+        <h1 id="titulo-login" class="titulo-login">Iniciar Sesión</h1>
+        <p class="subtitulo-login">Sistema de Cuadres y Cartera</p>
+      </header>
+
+      <!-- Alerta de error (credenciales incorrectas o sin conexión) -->
+      <div
+        id="alerta-error-login"
+        class="alerta-error oculto"
+        role="alert"
+        aria-live="polite"
+      >
+        <svg class="icono-alerta" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke-width="2"></circle>
+          <line x1="12" y1="8" x2="12" y2="12" stroke-width="2" stroke-linecap="round"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16" stroke-width="2" stroke-linecap="round"></line>
+        </svg>
+        <span id="texto-error-login">Usuario o contraseña incorrectos.</span>
+      </div>
+
+      <!-- Formulario de acceso -->
+      <form id="formulario-login" class="formulario-login" novalidate>
+
+        <!-- Campo: Usuario -->
+        <div class="grupo-campo">
+          <label for="nombre_usuario" class="etiqueta-campo">Usuario</label>
+          <div class="campo-con-icono">
+            <svg class="icono-izquierdo" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+            <input
+              type="text"
+              id="nombre_usuario"
+              name="nombre_usuario"
+              class="campo-entrada"
+              placeholder="Ej. dayanna_caja"
+              autocomplete="username"
+              required
+            >
+          </div>
+        </div>
+
+        <!-- Campo: Contraseña con botón mostrar/ocultar -->
+        <div class="grupo-campo">
+          <label for="contrasena" class="etiqueta-campo">Contraseña</label>
+          <div class="campo-con-icono">
+            <svg class="icono-izquierdo" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+            <input
+              type="password"
+              id="contrasena"
+              name="contrasena"
+              class="campo-entrada con-boton-derecho"
+              placeholder="Ingresa tu contraseña"
+              autocomplete="current-password"
+              required
+            >
+            <button
+              type="button"
+              id="boton-ver-contrasena"
+              class="boton-ojo"
+              aria-label="Mostrar u ocultar contraseña"
+              aria-pressed="false"
+            >
+              <svg class="icono-ojo" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                  d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Botón de envío con soporte para estado de carga -->
+        <button type="submit" id="boton-ingresar" class="boton-primario">
+          <span class="texto-boton">Iniciar Sesión</span>
+          <span class="indicador-carga oculto" aria-hidden="true"></span>
+        </button>
+
+      </form>
+
+      <footer class="pie-login">
+        <p>Acceso exclusivo para personal autorizado</p>
+      </footer>
+
+    </section>
+  </main>
+
+  <!-- En el siguiente paso conectaremos js/pages/auth/login.page.js aquí -->
+<script type="module" src="../../js/pages/log-in.js"></script>
+</body>
+
+</html>

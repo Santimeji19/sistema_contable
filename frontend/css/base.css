@@ -1,0 +1,54 @@
+/* ==========================================================================
+   ESTILOS BASE Y UTILIDADES COMPARTIDAS
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--fuente-principal);
+  background-color: var(--color-fondo);
+  color: var(--color-texto-principal);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: var(--texto-base);
+}
+
+/* Foco visible accesible para navegación con teclado */
+:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 2px;
+}
+
+/* Números alineados para tablas e importes COP */
+.numeros-tabulares {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Clase utilitaria para ocultar elementos desde JS */
+.oculto {
+  display: none !important;
+}

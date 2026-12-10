@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Historial de cuadre — Carnes Rebarato</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/componentes.css">
+  <link rel="stylesheet" href="../../css/paginas/historial_turno.css">
+</head>
+<body class="pagina-historial">
+
+  <!-- Encabezado rojo fiel a Figma -->
+  <header class="encabezado-rojo">
+    <a href="./inicio.html" class="marca-enlace" aria-label="Volver al inicio">
+      <img src="../../images/naranja_carro.png" alt="Carnes Rebarato" class="logo-mascota">
+    </a>
+
+    <div class="acciones-encabezado">
+      <a href="./inicio.html" class="boton-icono-header" aria-label="Volver a inicio">
+        <span class="icono-svg icono-md icono-casa" aria-hidden="true"></span>
+      </a>
+      <button type="button" id="boton-abrir-salir" class="boton-icono-header" aria-label="Cerrar sesión">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H9m4 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="contenedor-historial">
+
+    <!-- Tarjeta principal: Historial de cuadre (fiel a Figma) -->
+    <section class="tarjeta-historial" aria-labelledby="titulo-historial">
+      <div class="cabecera-historial">
+        <h1 id="titulo-historial" class="titulo-historial">Historial de cuadre</h1>
+        <span id="contador-registros" class="badge-registros">0 Registros</span>
+      </div>
+
+      <!-- Filtros compactos -->
+      <div class="barra-filtros">
+        <div class="campo-buscar">
+          <span class="icono-svg icono-sm icono-buscar icono-busqueda" aria-hidden="true"></span>
+          <input
+            type="text"
+            id="filtro-busqueda"
+            class="input-filtro"
+            placeholder="Buscar detalle o factura..."
+            autocomplete="off"
+          >
+        </div>
+
+        <select id="filtro-tipo" class="select-filtro" aria-label="Filtrar por tipo de movimiento">
+          <option value="TODOS">Todos</option>
+          <option value="CXC">CXC</option>
+          <option value="TRANSFERENCIA">Transferencias</option>
+          <option value="EFECTIVO">Efectivo</option>
+          <option value="SALIDA">Salidas</option>
+          <option value="FACTURA_PROVEEDORES">Factura Prov.</option>
+        </select>
+      </div>
+
+      <!-- Tabla fiel a Figma: HORA | TIPO | DETALLE | FACTURA | MONTO -->
+      <div class="envoltorio-tabla">
+        <table class="tabla-historial">
+          <thead>
+            <tr>
+              <th>HORA</th>
+              <th>TIPO</th>
+              <th>DETALLE</th>
+              <th>FACTURA</th>
+              <th class="texto-derecha">MONTO</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla-historial"></tbody>
+        </table>
+      </div>
+
+      <!-- Estado vacío -->
+      <div id="estado-vacio" class="estado-vacio oculto">
+        <span class="icono-svg icono-lg icono-factura" aria-hidden="true"></span>
+        <p>No hay registros para mostrar en este turno.</p>
+      </div>
+
+      <div class="pie-historial">
+        <a href="./inicio.html" class="boton-volver">
+          <span class="icono-svg icono-sm icono-casa" aria-hidden="true"></span>
+          <span>Volver a Inicio</span>
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal: Cerrar Sesión -->
+  <div id="modal-cerrar-sesion" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <h3>¿Cerrar Sesión?</h3>
+      </header>
+      <div class="cuerpo-modal-figma">
+        <p class="texto-confirmacion">Se cerrará tu acceso actual en este dispositivo. Tu turno seguirá abierto.</p>
+        <div class="botones-modal-figma">
+          <button type="button" id="boton-cancelar-salir" class="btn-modal-cancelar">Cancelar</button>
+          <button type="button" id="boton-confirmar-salir" class="btn-modal-confirmar">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/cajera/historial_turno.js"></script>
+</body>
+</html>

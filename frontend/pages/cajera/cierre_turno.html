@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cierre de Turno — Carnes Rebarato</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/componentes.css">
+  <link rel="stylesheet" href="../../css/paginas/cierre_turno.css">
+</head>
+<body class="pagina-cierre">
+
+  <!-- Encabezado rojo fiel a Figma -->
+  <header class="encabezado-rojo">
+    <a href="./inicio.html" class="marca-enlace" aria-label="Volver al inicio">
+      <img src="../../images/naranja_carro.png" alt="Carnes Rebarato" class="logo-mascota">
+    </a>
+
+    <div class="acciones-encabezado">
+      <a href="./inicio.html" class="boton-icono-header" aria-label="Volver a inicio">
+        <span class="icono-svg icono-md icono-casa" aria-hidden="true"></span>
+      </a>
+      <button type="button" id="boton-abrir-salir" class="boton-icono-header" aria-label="Cerrar sesión">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H9m4 4v1a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2h5a2 2 0 012 2v1" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="contenedor-cierre">
+
+    <!-- Vista principal del cierre -->
+    <div id="vista-arqueo" class="bloque-vistas">
+
+      <!-- Información del turno actual -->
+      <section class="tarjeta-figma tarjeta-contexto" aria-label="Información del turno">
+        <div class="cabecera-turno">
+          <div class="titulo-con-icono">
+            <span class="icono-svg icono-md icono-rojo icono-calculadora" aria-hidden="true"></span>
+            <h1>Cierre de Turno</h1>
+          </div>
+          <span id="badge-estado-turno" class="badge-estado badge-abierto">ABIERTO</span>
+        </div>
+
+        <dl class="grid-info-turno">
+          <div>
+            <dt>Responsable</dt>
+            <dd id="cierre-cajera">—</dd>
+          </div>
+          <div>
+            <dt>Sede / Caja</dt>
+            <dd id="cierre-sede-caja">—</dd>
+          </div>
+          <div>
+            <dt>Apertura</dt>
+            <dd id="cierre-fecha-apertura" class="campo-tabular">—</dd>
+          </div>
+          <div>
+            <dt>Movimientos</dt>
+            <dd id="cierre-cantidad-movimientos" class="campo-tabular">0 registros</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Resumen automático del turno -->
+      <section class="tarjeta-figma" aria-labelledby="titulo-resumen-movimientos">
+        <div class="cabecera-seccion">
+          <h2 id="titulo-resumen-movimientos" class="titulo-rojo">Resumen de movimientos</h2>
+          <a href="./historial_turno.html" class="enlace-historial">
+            <span class="icono-svg icono-sm icono-factura" aria-hidden="true"></span>
+            <span>Ver detalle</span>
+          </a>
+        </div>
+
+        <dl class="lista-conceptos">
+          <div class="fila-concepto">
+            <dt>Base del dia</dt>
+            <dd id="val-base-inicial" class="campo-tabular">$ 0</dd>
+          </div>
+          <div class="fila-concepto">
+            <dt>CXC</dt>
+            <dd id="val-cxc" class="campo-tabular">$ 0</dd>
+          </div>
+          <div class="fila-concepto">
+            <dt>Transferencias</dt>
+            <dd id="val-transferencias" class="campo-tabular">$ 0</dd>
+          </div>
+          <div class="fila-concepto">
+            <dt>Efectivo</dt>
+            <dd id="val-efectivo" class="campo-tabular texto-verde">$ 0</dd>
+          </div>
+          <div class="fila-concepto">
+            <dt>Salidas</dt>
+            <dd id="val-salidas" class="campo-tabular texto-rojo">$ 0</dd>
+          </div>
+          <div class="fila-concepto">
+            <dt>Factura Proveedores</dt>
+            <dd id="val-proveedores" class="campo-tabular">$ 0</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Cierre directo (sin arqueo) -->
+      <section class="tarjeta-figma" aria-labelledby="titulo-finalizar">
+        <h2 id="titulo-finalizar" class="titulo-rojo">Finalizar turno</h2>
+
+        <div id="alerta-cierre" class="alerta-error oculto" role="alert" aria-live="polite">
+          <span class="icono-svg icono-sm icono-exclamacion" aria-hidden="true"></span>
+          <span id="texto-alerta-cierre"></span>
+        </div>
+
+        <form id="formulario-cierre" class="formulario-cierre" novalidate>
+          <p class="texto-modal">
+            Al cerrar tu turno, todos los registros quedarán bloqueados y enviados para el arqueo de la contadora.
+          </p>
+
+          <div class="grupo-campo">
+            <label for="input-observacion-cierre">Observación para contadora (opcional)</label>
+            <textarea
+              id="input-observacion-cierre"
+              class="campo-entrada campo-textarea"
+              rows="2"
+              placeholder="Ej: Todo entregado en orden..."
+            ></textarea>
+          </div>
+
+          <div class="acciones-formulario">
+            <a href="./inicio.html" class="btn-secundario">Volver</a>
+            <button type="submit" id="boton-revisar-cierre" class="btn-primario">Cerrar Turno</button>
+          </div>
+        </form>
+      </section>
+
+    </div>
+
+    <!-- Vista posterior al cierre confirmado -->
+    <section id="vista-comprobante" class="tarjeta-figma tarjeta-comprobante oculto" aria-labelledby="titulo-comprobante">
+      <div class="icono-exito-cierre">
+        <span class="icono-svg icono-lg icono-doble-chulo" aria-hidden="true"></span>
+      </div>
+      <h2 id="titulo-comprobante" class="titulo-comprobante">Turno Cerrado</h2>
+      <p class="subtitulo-comprobante">Tu turno quedó en espera del arqueo por parte de la contadora.</p>
+
+      <dl id="resumen-comprobante-final" class="lista-conceptos"></dl>
+
+      <div class="acciones-comprobante">
+        <a href="./apertura_turno.html" class="btn-secundario">Abrir nuevo turno</a>
+        <button type="button" id="boton-salir-final" class="btn-primario">Cerrar Sesión</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal de confirmación definitiva de cierre -->
+  <div id="modal-confirmar-cierre" class="fondo-modal oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-cierre">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <span class="icono-svg icono-sm icono-advertencia" aria-hidden="true"></span>
+        <h3 id="titulo-modal-cierre">Confirmar cierre de turno</h3>
+      </header>
+      <div class="cuerpo-modal-figma">
+        <p class="texto-modal">Una vez cerrado el turno no podrás registrar más movimientos. Quedará pendiente de arqueo por la contadora.</p>
+        <dl id="resumen-modal-cierre" class="resumen-modal-datos"></dl>
+        <div class="botones-modal-figma">
+          <button type="button" id="boton-cancelar-cierre" class="btn-modal-cancelar">Cancelar</button>
+          <button type="button" id="boton-confirmar-cierre" class="btn-modal-confirmar">Confirmar Cierre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cerrar Sesión -->
+  <div id="modal-cerrar-sesion" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-figma">
+      <header class="header-modal-rojo">
+        <h3>¿Cerrar Sesión?</h3>
+      </header>
+      <div class="cuerpo-modal-figma">
+        <p class="texto-modal">Se cerrará tu acceso actual en este dispositivo.</p>
+        <div class="botones-modal-figma">
+          <button type="button" id="boton-cancelar-salir" class="btn-modal-cancelar">Cancelar</button>
+          <button type="button" id="boton-confirmar-salir" class="btn-modal-confirmar">Cerrar Sesión</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/cajera/cierre_turno.js"></script>
+</body>
+</html>
