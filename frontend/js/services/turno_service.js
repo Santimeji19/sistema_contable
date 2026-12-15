@@ -30,6 +30,10 @@ export async function obtenerTurnoActivoRemoto() {
   return turno;
 }
 
+export async function obtenerHistorialCierres() {
+  return peticionApi('/api/turnos/historial');
+}
+
 export async function abrirTurno({ id_caja, base_inicial }) {
   const codigoLocal =
     typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;

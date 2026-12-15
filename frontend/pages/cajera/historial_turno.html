@@ -114,6 +114,34 @@
     </div>
   </div>
 
+  <!-- Tarjeta secundaria: Historial de cierres de turno -->
+    <section class="tarjeta-historial" aria-labelledby="titulo-cierres" style="margin-top: 1.25rem;">
+      <div class="cabecera-historial">
+        <h2 id="titulo-cierres" class="titulo-historial">Cierres de turno</h2>
+        <span id="contador-cierres" class="badge-registros">0 Cierres</span>
+      </div>
+
+      <div id="envoltorio-tabla-cierres" class="envoltorio-tabla">
+        <table class="tabla-historial">
+          <thead>
+            <tr>
+              <th>FECHA CIERRE</th>
+              <th>SEDE / CAJA</th>
+              <th>ESTADO</th>
+              <th class="texto-derecha">MOVS.</th>
+              <th class="texto-derecha">BASE</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla-cierres"></tbody>
+        </table>
+      </div>
+
+      <div id="estado-vacio-cierres" class="estado-vacio oculto">
+        <span class="icono-svg icono-lg icono-factura" aria-hidden="true"></span>
+        <p>Aún no tienes cierres de turno registrados.</p>
+      </div>
+    </section>
+
   <script type="module" src="../../js/pages/cajera/historial_turno.js"></script>
 </body>
 </html>
