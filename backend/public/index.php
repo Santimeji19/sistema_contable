@@ -49,11 +49,9 @@ match (true) {
     // Turnos
     $metodo === 'GET' && $ruta === '/api/turnos/catalogos' => TurnoController::obtenerCatalogos(),
     $metodo === 'GET' && $ruta === '/api/turnos/activo' => TurnoController::obtenerTurnoActivo(),
+    $metodo === 'GET' && $ruta === '/api/turnos/historial' => TurnoController::listarHistorial(),
     $metodo === 'POST' && $ruta === '/api/turnos/abrir' => TurnoController::abrirTurno(),
     $metodo === 'POST' && $ruta === '/api/turnos/cerrar' => TurnoController::cerrarTurno(),
-    if ($metodo === 'GET' && $ruta === '/api/turnos/historial') {
-    TurnoController::listarHistorial();
-}
 
     // Movimientos, CXC y Factura Proveedores
     $metodo === 'GET' && $ruta === '/api/movimientos/turno' => MovimientoController::obtenerResumenYHistorial(),
