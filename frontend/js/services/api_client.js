@@ -1,7 +1,4 @@
-export const API_BASE_URL =
-  window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost'
-    ? 'http://127.0.0.1:8000'
-    : 'https://sistemacontable-production-96367327.up.railway.app/';
+export const API_BASE_URL = 'https://sistemacontable-production-96367327.up.railway.app';
 
 const CLAVE_SESION = 'rebarato_sesion_activa';
 
