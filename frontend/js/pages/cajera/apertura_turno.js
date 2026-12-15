@@ -3,9 +3,8 @@ import {
   cerrarSesion
 } from '../../services/autenticacion_service.js';
 import {
-  obtenerSedes,
-  obtenerCajasPorSede,
-  obtenerTurnoActivo,
+  obtenerCatalogosTurnos,
+  obtenerTurnoActivoRemoto,
   abrirTurno
 } from '../../services/turno_service.js';
 
@@ -17,24 +16,10 @@ function limpiarDigitos(texto) {
   return texto.replace(/\D/g, '');
 }
 
-function inicializarAperturaTurno() {
+async function inicializarAperturaTurno() {
   const sesion = obtenerSesionActiva();
-
-  // Protección de ruta: exige sesión activa y rol Cajero
-  if (!sesion?.usuario) {
+  if (!sesion?.usuario || sesion.usuario.rol !== 'Cajero') {
     window.location.href = '../auth/login.html';
-    return;
-  }
-
-  if (sesion.usuario.rol !== 'Cajero') {
-    window.location.href = '../auth/login.html';
-    return;
-  }
-
-  // Si ya tiene un turno abierto, ir directo al panel principal
-  const turnoExistente = obtenerTurnoActivo();
-  if (turnoExistente && turnoExistente.id_usuario === sesion.usuario.id_usuario) {
-    window.location.href = './inicio.html';
     return;
   }
 
@@ -47,7 +32,6 @@ function inicializarAperturaTurno() {
   const textoAlerta = document.getElementById('texto-alerta-apertura');
   const btnCerrarSesion = document.getElementById('boton-cerrar-sesion');
 
-  // Elementos del modal
   const modal = document.getElementById('modal-confirmar-apertura');
   const resumenResponsable = document.getElementById('resumen-responsable');
   const resumenSede = document.getElementById('resumen-sede');
@@ -56,23 +40,42 @@ function inicializarAperturaTurno() {
   const btnCancelarModal = document.getElementById('boton-cancelar-modal');
   const btnConfirmarModal = document.getElementById('boton-confirmar-modal');
 
+  let todasLasCajas = [];
   let datosPendientes = null;
 
-  // Mostrar nombre de la cajera
   nombreCajeraEl.textContent = sesion.usuario.nombre_completo;
 
-  // Poblar sedes y preseleccionar la sede asignada del usuario
-  const sedes = obtenerSedes();
-  sedes.forEach((sede) => {
-    const opcion = document.createElement('option');
-    opcion.value = String(sede.id_sede);
-    opcion.textContent = sede.nombre_sede;
-    selectSede.appendChild(opcion);
+  btnCerrarSesion.addEventListener('click', () => {
+    cerrarSesion();
+    window.location.href = '../auth/login.html';
   });
 
-  if (sesion.usuario.id_sede) {
-    selectSede.value = String(sesion.usuario.id_sede);
-    cargarCajas(sesion.usuario.id_sede);
+  // Consultar turno activo real y catálogos en paralelo
+  try {
+    const [turnoExistente, catalogos] = await Promise.all([
+      obtenerTurnoActivoRemoto(),
+      obtenerCatalogosTurnos()
+    ]);
+
+    if (turnoExistente) {
+      window.location.href = './inicio.html';
+      return;
+    }
+
+    todasLasCajas = catalogos.cajas || [];
+    (catalogos.sedes || []).forEach((sede) => {
+      const opcion = document.createElement('option');
+      opcion.value = String(sede.id_sede);
+      opcion.textContent = sede.nombre_sede;
+      selectSede.appendChild(opcion);
+    });
+
+    if (sesion.usuario.id_sede) {
+      selectSede.value = String(sesion.usuario.id_sede);
+      cargarCajas(sesion.usuario.id_sede);
+    }
+  } catch (error) {
+    mostrarAlerta(error.message || 'No se pudieron cargar las sedes y cajas.');
   }
 
   selectSede.addEventListener('change', () => {
@@ -82,20 +85,12 @@ function inicializarAperturaTurno() {
 
   selectCaja.addEventListener('change', ocultarAlerta);
 
-  // Formateo automático en miles (COP) al escribir
   inputBase.addEventListener('input', () => {
     ocultarAlerta();
     const soloNumeros = limpiarDigitos(inputBase.value);
     inputBase.value = soloNumeros ? formatearCOP(Number(soloNumeros)) : '';
   });
 
-  // Cerrar sesión
-  btnCerrarSesion.addEventListener('click', () => {
-    cerrarSesion();
-    window.location.href = '../auth/login.html';
-  });
-
-  // Validar y abrir modal de confirmación
   formulario.addEventListener('submit', (evento) => {
     evento.preventDefault();
     ocultarAlerta();
@@ -121,7 +116,6 @@ function inicializarAperturaTurno() {
     }
 
     datosPendientes = {
-      id_sede: Number(idSede),
       id_caja: Number(idCaja),
       base_inicial: baseNumerica
     };
@@ -146,24 +140,21 @@ function inicializarAperturaTurno() {
     btnConfirmarModal.textContent = 'Abriendo turno...';
 
     try {
-      await abrirTurno({
-        usuario: sesion.usuario,
-        ...datosPendientes
-      });
+      await abrirTurno(datosPendientes);
       window.location.href = './inicio.html';
-    } catch {
+    } catch (error) {
       modal.classList.add('oculto');
-      mostrarAlerta('No se pudo abrir el turno. Intenta nuevamente.');
+      mostrarAlerta(error.message || 'No se pudo abrir el turno.');
       btnConfirmarModal.disabled = false;
-      btnConfirmarModal.textContent = 'Confirmar y abrir';
+      btnConfirmarModal.textContent = 'Confirmar';
     }
   });
 
   function cargarCajas(idSede) {
-    selectCaja.innerHTML = '<option value="">Seleccione la caja...</option>';
+    selectCaja.innerHTML = '<option value="">Seleccione la caja</option>';
     if (!idSede) return;
 
-    const cajas = obtenerCajasPorSede(idSede);
+    const cajas = todasLasCajas.filter((c) => Number(c.id_sede) === Number(idSede));
     cajas.forEach((caja) => {
       const opcion = document.createElement('option');
       opcion.value = String(caja.id_caja);
@@ -171,7 +162,6 @@ function inicializarAperturaTurno() {
       selectCaja.appendChild(opcion);
     });
 
-    // Si la sede solo tiene una caja (ej. Sede 26), preseleccionarla automáticamente
     if (cajas.length === 1) {
       selectCaja.value = String(cajas[0].id_caja);
     }

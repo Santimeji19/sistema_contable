@@ -2,19 +2,24 @@ import {
   obtenerSesionActiva,
   cerrarSesion
 } from '../../services/autenticacion_service.js';
-import { obtenerTurnoActivo } from '../../services/turno_service.js';
+import { obtenerTurnoActivoRemoto } from '../../services/turno_service.js';
 import {
-  registrarMovimientoTurno,
-  calcularResumenTurno
+  obtenerResumenYHistorialTurno,
+  registrarCxc,
+  registrarMovimientoCaja,
+  registrarFacturaProveedor
 } from '../../services/movimientos_service.js';
 import {
   obtenerTrasladosPendientes,
+  registrarMovimientoCarne,
   confirmarTraslado,
   reportarNovedadTraslado,
   obtenerNotificacionesCarne,
-  registrarNotificacionCarne,
+  obtenerResumenNotificaciones,
   marcarTodasNotificacionesLeidas
 } from '../../services/notificaciones_carne_service.js';
+
+const INTERVALO_POLLING_MS = 20000;
 
 function formatearCOP(valor) {
   return `$ ${new Intl.NumberFormat('es-CO').format(Number(valor || 0))}`;
@@ -30,7 +35,6 @@ function resolverModalPorId(idSolicitado) {
   const directo = document.getElementById(idSolicitado);
   if (directo) return directo;
 
-  // Tolerancia ante singular/plural en Transferencia(s)
   const alias = {
     'modal-transferencia': 'modal-transferencias',
     'modal-transferencias': 'modal-transferencia'
@@ -50,8 +54,7 @@ function cerrarModal(modal) {
   if (!modal) return;
   modal.classList.add('oculto');
   modal.style.display = '';
-  const errorPrevio = modal.querySelector('.error-inline-modal');
-  if (errorPrevio) errorPrevio.remove();
+  modal.querySelector('.error-inline-modal')?.remove();
 }
 
 function mostrarErrorEnFormulario(formulario, mensaje) {
@@ -70,20 +73,30 @@ function limpiarErrorEnFormulario(formulario) {
   formulario.querySelector('.error-inline-modal')?.remove();
 }
 
-function inicializarInicioCajera() {
+function alternarEstadoEnvio(formulario, cargando) {
+  const boton = formulario.querySelector('button[type="submit"]');
+  if (boton) boton.disabled = cargando;
+}
+
+async function inicializarInicioCajera() {
   const sesion = obtenerSesionActiva();
   if (!sesion?.usuario || sesion.usuario.rol !== 'Cajero') {
     window.location.href = '../auth/login.html';
     return;
   }
 
-  const turno = obtenerTurnoActivo();
-  if (!turno || turno.id_usuario !== sesion.usuario.id_usuario) {
+  let turno;
+  try {
+    turno = await obtenerTurnoActivoRemoto();
+  } catch {
+    return;
+  }
+
+  if (!turno) {
     window.location.href = './apertura_turno.html';
     return;
   }
 
-  // Contexto del turno
   const elSede = document.getElementById('nombre-sede');
   const elCaja = document.getElementById('nombre-caja');
   const elCajera = document.getElementById('nombre-cajera');
@@ -96,7 +109,6 @@ function inicializarInicioCajera() {
 
   let trasladoSeleccionadoId = null;
 
-  // Formateo COP automático en todos los inputs con clase .campo-cop
   document.querySelectorAll('.campo-cop').forEach((input) => {
     input.addEventListener('input', () => {
       const numero = extraerNumero(input.value);
@@ -104,17 +116,11 @@ function inicializarInicioCajera() {
     });
   });
 
-  // Delegación global de clics para abrir y cerrar cualquier modal
   document.addEventListener('click', (evento) => {
     const botonAbrir = evento.target.closest('[data-modal]');
     if (botonAbrir) {
-      const idModal = botonAbrir.dataset.modal;
-      const modal = resolverModalPorId(idModal);
-      if (modal) {
-        abrirModal(modal);
-      } else {
-        console.warn(`[Inicio] No se encontró el modal con id="${idModal}" en inicio.html.`);
-      }
+      const modal = resolverModalPorId(botonAbrir.dataset.modal);
+      if (modal) abrirModal(modal);
       return;
     }
 
@@ -124,77 +130,76 @@ function inicializarInicioCajera() {
       return;
     }
 
-    // Cerrar al hacer clic en el fondo oscuro del modal
     if (evento.target.classList.contains('fondo-modal')) {
       cerrarModal(evento.target);
     }
   });
 
-  // Cerrar modales abiertos con la tecla Escape
   document.addEventListener('keydown', (evento) => {
     if (evento.key !== 'Escape') return;
     document.querySelectorAll('.fondo-modal:not(.oculto)').forEach((modal) => cerrarModal(modal));
   });
 
-  // Campana de notificaciones de carne
+  // Campana de notificaciones
   const btnCampana = document.getElementById('boton-notificaciones-carne');
   const modalNotificaciones = document.getElementById('modal-notificaciones-carne');
   const btnMarcarLeidas = document.getElementById('boton-marcar-leidas');
 
-  btnCampana?.addEventListener('click', () => {
-    renderizarNotificacionesCarne();
+  btnCampana?.addEventListener('click', async () => {
     abrirModal(modalNotificaciones);
+    await cargarYRenderizarNotificaciones();
   });
 
-  btnMarcarLeidas?.addEventListener('click', () => {
-    marcarTodasNotificacionesLeidas();
-    renderizarNotificacionesCarne();
-    actualizarContadorCampana();
+  btnMarcarLeidas?.addEventListener('click', async () => {
+    try {
+      await marcarTodasNotificacionesLeidas();
+      await cargarYRenderizarNotificaciones();
+      actualizarBadgeCampana(0);
+    } catch (error) {
+      console.error(error);
+    }
   });
 
   // Cerrar sesión
   const modalSalir = document.getElementById('modal-cerrar-sesion');
-  document.getElementById('boton-abrir-salir')?.addEventListener('click', () => {
-    abrirModal(modalSalir);
-  });
+  document.getElementById('boton-abrir-salir')?.addEventListener('click', () => abrirModal(modalSalir));
   document.getElementById('boton-confirmar-salir')?.addEventListener('click', () => {
     cerrarSesion();
     window.location.href = '../auth/login.html';
   });
 
-  // 1. Formulario CXC
+  // 1. CXC
   const formCxc = document.getElementById('form-cxc');
-  formCxc?.addEventListener('submit', (e) => {
+  formCxc?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formCxc);
 
     const cliente = document.getElementById('cxc-cliente')?.value.trim() || '';
     const factura = document.getElementById('cxc-factura')?.value.trim() || '';
     const monto = extraerNumero(document.getElementById('cxc-monto')?.value);
-    const saldoFavor = extraerNumero(document.getElementById('cxc-saldo-favor')?.value);
+    const saldo_favor = extraerNumero(document.getElementById('cxc-saldo-favor')?.value);
 
     if (!cliente || !factura || monto <= 0) {
       mostrarErrorEnFormulario(formCxc, 'Completa cliente, número de factura y un monto mayor a $0.');
       return;
     }
 
-    registrarMovimientoTurno({
-      id_turno: turno.id_turno,
-      tipo: 'CXC',
-      cliente,
-      factura,
-      monto,
-      saldo_favor: saldoFavor
-    });
-
-    formCxc.reset();
-    cerrarModal(formCxc.closest('.fondo-modal'));
-    actualizarResumen();
+    alternarEstadoEnvio(formCxc, true);
+    try {
+      await registrarCxc({ cliente, factura, monto, saldo_favor });
+      formCxc.reset();
+      cerrarModal(formCxc.closest('.fondo-modal'));
+      await actualizarResumen();
+    } catch (error) {
+      mostrarErrorEnFormulario(formCxc, error.message);
+    } finally {
+      alternarEstadoEnvio(formCxc, false);
+    }
   });
 
-  // 2. Formulario Transferencia
+  // 2. Transferencia
   const formTransferencia = document.getElementById('form-transferencia');
-  formTransferencia?.addEventListener('submit', (e) => {
+  formTransferencia?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formTransferencia);
 
@@ -207,22 +212,22 @@ function inicializarInicioCajera() {
       return;
     }
 
-    registrarMovimientoTurno({
-      id_turno: turno.id_turno,
-      tipo: 'TRANSFERENCIA',
-      plataforma,
-      monto,
-      observacion
-    });
-
-    formTransferencia.reset();
-    cerrarModal(formTransferencia.closest('.fondo-modal'));
-    actualizarResumen();
+    alternarEstadoEnvio(formTransferencia, true);
+    try {
+      await registrarMovimientoCaja({ tipo: 'TRANSFERENCIA', plataforma, monto, observacion });
+      formTransferencia.reset();
+      cerrarModal(formTransferencia.closest('.fondo-modal'));
+      await actualizarResumen();
+    } catch (error) {
+      mostrarErrorEnFormulario(formTransferencia, error.message);
+    } finally {
+      alternarEstadoEnvio(formTransferencia, false);
+    }
   });
 
-  // 3. Formulario Efectivo
+  // 3. Efectivo
   const formEfectivo = document.getElementById('form-efectivo');
-  formEfectivo?.addEventListener('submit', (e) => {
+  formEfectivo?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formEfectivo);
 
@@ -235,22 +240,22 @@ function inicializarInicioCajera() {
       return;
     }
 
-    registrarMovimientoTurno({
-      id_turno: turno.id_turno,
-      tipo: 'EFECTIVO',
-      concepto,
-      monto,
-      observacion
-    });
-
-    formEfectivo.reset();
-    cerrarModal(formEfectivo.closest('.fondo-modal'));
-    actualizarResumen();
+    alternarEstadoEnvio(formEfectivo, true);
+    try {
+      await registrarMovimientoCaja({ tipo: 'EFECTIVO', concepto, monto, observacion });
+      formEfectivo.reset();
+      cerrarModal(formEfectivo.closest('.fondo-modal'));
+      await actualizarResumen();
+    } catch (error) {
+      mostrarErrorEnFormulario(formEfectivo, error.message);
+    } finally {
+      alternarEstadoEnvio(formEfectivo, false);
+    }
   });
 
-  // 4. Formulario Salidas
+  // 4. Salidas
   const formSalidas = document.getElementById('form-salidas');
-  formSalidas?.addEventListener('submit', (e) => {
+  formSalidas?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formSalidas);
 
@@ -264,52 +269,52 @@ function inicializarInicioCajera() {
       return;
     }
 
-    registrarMovimientoTurno({
-      id_turno: turno.id_turno,
-      tipo: 'SALIDA',
-      categoria,
-      beneficiario,
-      monto,
-      observacion
-    });
-
-    formSalidas.reset();
-    cerrarModal(formSalidas.closest('.fondo-modal'));
-    actualizarResumen();
+    alternarEstadoEnvio(formSalidas, true);
+    try {
+      await registrarMovimientoCaja({ tipo: 'SALIDA', categoria, beneficiario, monto, observacion });
+      formSalidas.reset();
+      cerrarModal(formSalidas.closest('.fondo-modal'));
+      await actualizarResumen();
+    } catch (error) {
+      mostrarErrorEnFormulario(formSalidas, error.message);
+    } finally {
+      alternarEstadoEnvio(formSalidas, false);
+    }
   });
 
-  // 5. Formulario Entrada y salida (Movimientos de carne)
+  // 5. Entrada y salida (Movimientos de carne)
   const formEntradaSalida = document.getElementById('form-entrada-salida');
-  formEntradaSalida?.addEventListener('submit', (e) => {
+  formEntradaSalida?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formEntradaSalida);
 
-    const tipoMov = document.getElementById('carne-tipo')?.value || '';
-    const sedeDestino = document.getElementById('carne-sede')?.value || '';
+    const tipo = document.getElementById('carne-tipo')?.value || 'Traslado de carne';
+    const sede_destino = document.getElementById('carne-sede')?.value || '';
     const peso = document.getElementById('carne-peso')?.value.trim() || '';
     const corte = document.getElementById('carne-corte')?.value.trim() || '';
-    const obs = document.getElementById('carne-obs')?.value.trim() || '';
+    const observacion = document.getElementById('carne-obs')?.value.trim() || '';
 
-    if (!sedeDestino || !peso || !corte) {
+    if (!sede_destino || !peso || !corte) {
       mostrarErrorEnFormulario(formEntradaSalida, 'Completa sede destino, peso y corte de carne.');
       return;
     }
 
-    registrarNotificacionCarne({
-      tipo: tipoMov,
-      producto: corte,
-      cantidad: peso,
-      detalle: `Destino: ${sedeDestino}${obs ? ` — ${obs}` : ''}`
-    });
-
-    formEntradaSalida.reset();
-    cerrarModal(formEntradaSalida.closest('.fondo-modal'));
-    actualizarContadorCampana();
+    alternarEstadoEnvio(formEntradaSalida, true);
+    try {
+      await registrarMovimientoCarne({ tipo, sede_destino, peso, corte, observacion });
+      formEntradaSalida.reset();
+      cerrarModal(formEntradaSalida.closest('.fondo-modal'));
+      await sincronizarAlertasEnSegundoPlano();
+    } catch (error) {
+      mostrarErrorEnFormulario(formEntradaSalida, error.message);
+    } finally {
+      alternarEstadoEnvio(formEntradaSalida, false);
+    }
   });
 
-  // 6. Formulario Factura Proveedores
+  // 6. Factura Proveedores
   const formFacturaProv = document.getElementById('form-factura-proveedores');
-  formFacturaProv?.addEventListener('submit', (e) => {
+  formFacturaProv?.addEventListener('submit', async (e) => {
     e.preventDefault();
     limpiarErrorEnFormulario(formFacturaProv);
 
@@ -322,23 +327,24 @@ function inicializarInicioCajera() {
       return;
     }
 
-    registrarMovimientoTurno({
-      id_turno: turno.id_turno,
-      tipo: 'FACTURA_PROVEEDORES',
-      proveedor,
-      factura,
-      monto
-    });
-
-    formFacturaProv.reset();
-    cerrarModal(formFacturaProv.closest('.fondo-modal'));
-    actualizarResumen();
+    alternarEstadoEnvio(formFacturaProv, true);
+    try {
+      await registrarFacturaProveedor({ proveedor, factura, monto });
+      formFacturaProv.reset();
+      cerrarModal(formFacturaProv.closest('.fondo-modal'));
+      await actualizarResumen();
+    } catch (error) {
+      mostrarErrorEnFormulario(formFacturaProv, error.message);
+    } finally {
+      alternarEstadoEnvio(formFacturaProv, false);
+    }
   });
 
-  // Formulario Reportar Novedad
+  // Reportar Novedad en traslado
   const formNovedad = document.getElementById('form-reportar-novedad');
-  formNovedad?.addEventListener('submit', (e) => {
+  formNovedad?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    limpiarErrorEnFormulario(formNovedad);
     if (!trasladoSeleccionadoId) return;
 
     const observacion = document.getElementById('novedad-observacion')?.value.trim() || '';
@@ -347,121 +353,165 @@ function inicializarInicioCajera() {
       return;
     }
 
-    reportarNovedadTraslado(trasladoSeleccionadoId, observacion);
-    trasladoSeleccionadoId = null;
-    formNovedad.reset();
-    cerrarModal(formNovedad.closest('.fondo-modal'));
-    renderizarTrasladosPendientes();
-    actualizarContadorCampana();
+    alternarEstadoEnvio(formNovedad, true);
+    try {
+      await reportarNovedadTraslado(trasladoSeleccionadoId, observacion);
+      trasladoSeleccionadoId = null;
+      formNovedad.reset();
+      cerrarModal(formNovedad.closest('.fondo-modal'));
+      await sincronizarAlertasEnSegundoPlano();
+    } catch (error) {
+      mostrarErrorEnFormulario(formNovedad, error.message);
+    } finally {
+      alternarEstadoEnvio(formNovedad, false);
+    }
   });
 
-  function actualizarResumen() {
-    const resumen = calcularResumenTurno(turno);
-    const mapa = {
-      'resumen-cxc': resumen.cxc,
-      'resumen-transferencias': resumen.transferencias,
-      'resumen-salidas': resumen.salidas,
-      'resumen-efectivo': resumen.efectivo,
-      'resumen-total': resumen.total_cuadre
-    };
+  async function actualizarResumen() {
+    try {
+      const { resumen } = await obtenerResumenYHistorialTurno();
+      const mapa = {
+        'resumen-cxc': resumen.cxc,
+        'resumen-transferencias': resumen.transferencias,
+        'resumen-salidas': resumen.salidas,
+        'resumen-efectivo': resumen.efectivo,
+        'resumen-total': resumen.total_cuadre
+      };
 
-    Object.entries(mapa).forEach(([id, valor]) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = formatearCOP(valor);
-    });
+      Object.entries(mapa).forEach(([id, valor]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = formatearCOP(valor);
+      });
+    } catch (error) {
+      console.error('Error al actualizar resumen:', error.message);
+    }
   }
 
-  function renderizarTrasladosPendientes() {
+  async function renderizarTrasladosPendientes() {
     const seccion = document.getElementById('seccion-traslados');
     const lista = document.getElementById('lista-traslados-pendientes');
     const badge = document.getElementById('badge-pendientes-traslado');
     if (!seccion || !lista || !badge) return;
 
-    const pendientes = obtenerTrasladosPendientes();
-    if (pendientes.length === 0) {
-      seccion.classList.add('oculto');
-      return;
+    try {
+      const pendientes = await obtenerTrasladosPendientes();
+      if (!pendientes || pendientes.length === 0) {
+        seccion.classList.add('oculto');
+        return;
+      }
+
+      seccion.classList.remove('oculto');
+      badge.textContent = `${pendientes.length} Pendiente${pendientes.length > 1 ? 's' : ''}`;
+      lista.innerHTML = '';
+
+      pendientes.forEach((t) => {
+        const card = document.createElement('div');
+        card.className = 'item-traslado';
+        card.innerHTML = `
+          <div class="fila-superior-traslado">
+            <span><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span></span>
+            <span class="pill-origen">DESDE ${t.sede_origen}</span>
+          </div>
+          <p class="meta-traslado">Despachado: ${t.fecha_hora} por ${t.despachado_por}</p>
+          <div class="acciones-traslado">
+            <button type="button" class="btn-traslado-rechazar" aria-label="Reportar novedad">✕</button>
+            <button type="button" class="btn-traslado-aprobar" aria-label="Confirmar recepción">✓</button>
+          </div>
+        `;
+
+        card.querySelector('.btn-traslado-rechazar').addEventListener('click', () => {
+          trasladoSeleccionadoId = t.id_traslado;
+          const detalleEl = document.getElementById('detalle-traslado-novedad');
+          if (detalleEl) {
+            detalleEl.innerHTML = `
+              <div><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span> (${t.sede_origen})</div>
+              <div>Despachado: ${t.fecha_hora} por ${t.despachado_por}</div>
+            `;
+          }
+          abrirModal(document.getElementById('modal-reportar-novedad'));
+        });
+
+        card.querySelector('.btn-traslado-aprobar').addEventListener('click', async (ev) => {
+          ev.currentTarget.disabled = true;
+          try {
+            await confirmarTraslado(t.id_traslado);
+            await sincronizarAlertasEnSegundoPlano();
+          } catch (error) {
+            ev.currentTarget.disabled = false;
+            console.error(error.message);
+          }
+        });
+
+        lista.appendChild(card);
+      });
+    } catch (error) {
+      console.error('Error al cargar traslados pendientes:', error.message);
     }
-
-    seccion.classList.remove('oculto');
-    badge.textContent = `${pendientes.length} Pendiente${pendientes.length > 1 ? 's' : ''}`;
-    lista.innerHTML = '';
-
-    pendientes.forEach((t) => {
-      const card = document.createElement('div');
-      card.className = 'item-traslado';
-      card.innerHTML = `
-        <div class="fila-superior-traslado">
-          <span><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span></span>
-          <span class="pill-origen">DESDE ${t.sede_origen}</span>
-        </div>
-        <p class="meta-traslado">Despachado: ${t.fecha_hora} por ${t.despachado_por}</p>
-        <div class="acciones-traslado">
-          <button type="button" class="btn-traslado-rechazar" aria-label="Reportar novedad">✕</button>
-          <button type="button" class="btn-traslado-aprobar" aria-label="Confirmar recepción">✓</button>
-        </div>
-      `;
-
-      card.querySelector('.btn-traslado-rechazar').addEventListener('click', () => {
-        trasladoSeleccionadoId = t.id_traslado;
-        const detalleEl = document.getElementById('detalle-traslado-novedad');
-        if (detalleEl) {
-          detalleEl.innerHTML = `
-            <div><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span> (${t.sede_origen})</div>
-            <div>Despachado: ${t.fecha_hora} por ${t.despachado_por}</div>
-          `;
-        }
-        abrirModal(document.getElementById('modal-reportar-novedad'));
-      });
-
-      card.querySelector('.btn-traslado-aprobar').addEventListener('click', () => {
-        confirmarTraslado(t.id_traslado);
-        renderizarTrasladosPendientes();
-        actualizarContadorCampana();
-      });
-
-      lista.appendChild(card);
-    });
   }
 
-  function renderizarNotificacionesCarne() {
+  async function cargarYRenderizarNotificaciones() {
     const contenedor = document.getElementById('lista-notificaciones-carne');
     if (!contenedor) return;
 
-    const notificaciones = obtenerNotificacionesCarne();
-    if (notificaciones.length === 0) {
-      contenedor.innerHTML = '<p class="texto-confirmacion">No hay movimientos de carne registrados.</p>';
-      return;
-    }
+    contenedor.innerHTML = '<p class="texto-confirmacion">Cargando notificaciones...</p>';
 
-    contenedor.innerHTML = notificaciones
-      .map(
-        (n) => `
-        <article class="item-notificacion ${n.leida ? 'leida' : ''}">
-          <div class="noti-cabecera">
-            <span>${n.tipo}</span>
-            <span>${n.fecha_hora}</span>
-          </div>
-          <p class="noti-producto">${n.producto} — ${n.cantidad}</p>
-          <p class="noti-detalle">${n.detalle}</p>
-        </article>
-      `
-      )
-      .join('');
+    try {
+      const { sin_leer, notificaciones } = await obtenerNotificacionesCarne();
+      actualizarBadgeCampana(sin_leer);
+
+      if (!notificaciones || notificaciones.length === 0) {
+        contenedor.innerHTML = '<p class="texto-confirmacion">No hay notificaciones registradas.</p>';
+        return;
+      }
+
+      contenedor.innerHTML = notificaciones
+        .map((n) => {
+          const leida = Boolean(Number(n.leida));
+          return `
+            <article class="item-notificacion ${leida ? 'leida' : ''}">
+              <div class="noti-cabecera">
+                <span>${n.titulo}</span>
+                <span>${n.fecha_hora}</span>
+              </div>
+              <p class="noti-producto">${n.detalle}</p>
+              <p class="noti-detalle">Registrado por: ${n.usuario_origen}</p>
+            </article>
+          `;
+        })
+        .join('');
+    } catch (error) {
+      contenedor.innerHTML = `<p class="texto-confirmacion">${error.message}</p>`;
+    }
   }
 
-  function actualizarContadorCampana() {
+  function actualizarBadgeCampana(cantidad) {
     const contador = document.getElementById('contador-campana');
     if (!contador) return;
-
-    const sinLeer = obtenerNotificacionesCarne().filter((n) => !n.leida).length;
-    contador.textContent = String(sinLeer);
-    contador.classList.toggle('oculto', sinLeer === 0);
+    const total = Number(cantidad || 0);
+    contador.textContent = String(total);
+    contador.classList.toggle('oculto', total === 0);
   }
 
-  actualizarResumen();
-  renderizarTrasladosPendientes();
-  actualizarContadorCampana();
+  async function sincronizarAlertasEnSegundoPlano() {
+    if (document.hidden || !navigator.onLine) return;
+
+    try {
+      const [resumenNotis] = await Promise.all([
+        obtenerResumenNotificaciones(),
+        renderizarTrasladosPendientes()
+      ]);
+      actualizarBadgeCampana(resumenNotis?.sin_leer || 0);
+    } catch {
+      // Silencioso en polling para no interrumpir a la cajera
+    }
+  }
+
+  // Carga inicial + polling automático cada 20 segundos
+  await Promise.all([actualizarResumen(), sincronizarAlertasEnSegundoPlano()]);
+  setInterval(sincronizarAlertasEnSegundoPlano, INTERVALO_POLLING_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sincronizarAlertasEnSegundoPlano();
+  });
 }
 
 if (document.readyState === 'loading') {

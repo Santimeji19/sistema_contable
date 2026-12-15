@@ -1,42 +1,37 @@
-import { USUARIOS_PRUEBA } from '../mock/pruebas.js';
+import { peticionApi } from './api_client.js';
 
 const CLAVE_SESION = 'rebarato_sesion_activa';
+const CLAVE_TURNO_ACTIVO = 'rebarato_turno_activo';
 
-export async function iniciarSesion(nombreUsuario, contrasena) {
-  if (!navigator.onLine) {
-    throw new Error('SIN_CONEXION');
-  }
+/**
+ * Acepta iniciarSesion(usuario, contrasena) o iniciarSesion({ nombre_usuario, contrasena }).
+ */
+export async function iniciarSesion(arg1, arg2) {
+  const payload =
+    typeof arg1 === 'object' && arg1 !== null
+      ? {
+          nombre_usuario: arg1.nombre_usuario ?? arg1.usuario ?? '',
+          contrasena: arg1.contrasena ?? arg1.password ?? ''
+        }
+      : {
+          nombre_usuario: String(arg1 ?? ''),
+          contrasena: String(arg2 ?? '')
+        };
 
-  await new Promise((resolver) => setTimeout(resolver, 500));
-
-  const usuarioLimpio = nombreUsuario.trim().toLowerCase();
-  const usuarioEncontrado = USUARIOS_PRUEBA.find(
-    (u) => u.nombre_usuario.toLowerCase() === usuarioLimpio && u.contrasena_prueba === contrasena
-  );
-
-  if (!usuarioEncontrado) {
-    throw new Error('CREDENCIALES_INVALIDAS');
-  }
-
-  if (!usuarioEncontrado.usuario_activo) {
-    throw new Error('USUARIO_INACTIVO');
-  }
+  const datos = await peticionApi('/api/auth/login', {
+    metodo: 'POST',
+    cuerpo: payload,
+    requiereAuth: false
+  });
 
   const sesion = {
-    token: `mock-jwt-${Date.now()}`,
-    fecha_inicio: new Date().toISOString(),
-    usuario: {
-      id_usuario: usuarioEncontrado.id_usuario,
-      nombre_completo: usuarioEncontrado.nombre_completo,
-      nombre_usuario: usuarioEncontrado.nombre_usuario,
-      id_rol: usuarioEncontrado.id_rol,
-      rol: usuarioEncontrado.rol,
-      id_sede: usuarioEncontrado.id_sede,
-      nombre_sede: usuarioEncontrado.nombre_sede
-    }
+    token: datos.token,
+    usuario: datos.usuario,
+    fecha_inicio: new Date().toISOString()
   };
 
   localStorage.setItem(CLAVE_SESION, JSON.stringify(sesion));
+  localStorage.removeItem(CLAVE_TURNO_ACTIVO);
   return sesion;
 }
 
@@ -54,13 +49,14 @@ export function obtenerSesionActiva() {
 
 export function cerrarSesion() {
   localStorage.removeItem(CLAVE_SESION);
+  localStorage.removeItem(CLAVE_TURNO_ACTIVO);
 }
 
 export function obtenerRutaPorRol(rol) {
   const rutas = {
-    Cajero: '../cajera/apertura_turno.html',
-    Contadora: '../contadora/cuadre_sede.html',
-    Administrador: '../administrador/panel.html'
+    Administrador: '../administrador/panel.html',
+    Contadora: '../contadora/panel.html',
+    Cajero: '../cajera/apertura_turno.html'
   };
 
   return rutas[rol] || './login.html';

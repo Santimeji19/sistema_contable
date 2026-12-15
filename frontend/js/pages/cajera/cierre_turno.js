@@ -3,18 +3,20 @@ import {
   cerrarSesion
 } from '../../services/autenticacion_service.js';
 import {
-  obtenerTurnoActivo,
+  obtenerTurnoActivoRemoto,
   cerrarTurnoActivo
 } from '../../services/turno_service.js';
-import { calcularResumenTurno } from '../../services/movimientos_service.js';
+import { obtenerResumenYHistorialTurno } from '../../services/movimientos_service.js';
 
 function formatearCOP(valor) {
   return `$ ${new Intl.NumberFormat('es-CO').format(Number(valor || 0))}`;
 }
 
-function formatearFechaHora(isoString) {
-  if (!isoString) return '—';
-  const fecha = new Date(isoString);
+function formatearFechaHora(fechaTexto) {
+  if (!fechaTexto) return '—';
+  const fecha = new Date(String(fechaTexto).replace(' ', 'T'));
+  if (Number.isNaN(fecha.getTime())) return String(fechaTexto);
+
   return fecha.toLocaleString('es-CO', {
     day: '2-digit',
     month: '2-digit',
@@ -25,28 +27,38 @@ function formatearFechaHora(isoString) {
   });
 }
 
-function inicializarCierreTurno() {
+async function inicializarCierreTurno() {
   const sesion = obtenerSesionActiva();
   if (!sesion?.usuario || sesion.usuario.rol !== 'Cajero') {
     window.location.href = '../auth/login.html';
     return;
   }
 
-  const turno = obtenerTurnoActivo();
-  if (!turno || turno.id_usuario !== sesion.usuario.id_usuario) {
-    window.location.href = './apertura_turno.html';
+  let turno;
+  let resumen;
+  try {
+    turno = await obtenerTurnoActivoRemoto();
+    if (!turno) {
+      window.location.href = './apertura_turno.html';
+      return;
+    }
+    const respuestaMovs = await obtenerResumenYHistorialTurno();
+    resumen = respuestaMovs.resumen;
+  } catch (error) {
+    const alerta = document.getElementById('alerta-cierre');
+    const textoAlerta = document.getElementById('texto-alerta-cierre');
+    if (alerta && textoAlerta) {
+      textoAlerta.textContent = error.message;
+      alerta.classList.remove('oculto');
+    }
     return;
   }
 
-  const resumen = calcularResumenTurno(turno);
-
-  // Información del turno
   document.getElementById('cierre-cajera').textContent = turno.nombre_cajera;
   document.getElementById('cierre-sede-caja').textContent = `${turno.nombre_sede} — ${turno.nombre_caja}`;
   document.getElementById('cierre-fecha-apertura').textContent = formatearFechaHora(turno.fecha_apertura);
   document.getElementById('cierre-cantidad-movimientos').textContent = `${resumen.total_registros} registros`;
 
-  // Resumen de movimientos
   document.getElementById('val-base-inicial').textContent = formatearCOP(turno.base_inicial);
   document.getElementById('val-cxc').textContent = formatearCOP(resumen.cxc);
   document.getElementById('val-transferencias').textContent = formatearCOP(resumen.transferencias);
@@ -87,7 +99,6 @@ function inicializarCierreTurno() {
 
     try {
       const cierreGuardado = await cerrarTurnoActivo({
-        resumen_movimientos: resumen,
         observacion_cierre: inputObservacion.value.trim()
       });
 
@@ -97,21 +108,20 @@ function inicializarCierreTurno() {
 
       document.getElementById('resumen-comprobante-final').innerHTML = `
         <div class="fila-concepto"><dt>Estado</dt><dd class="texto-verde">Pendiente de arqueo</dd></div>
-        <div class="fila-concepto"><dt>Responsable</dt><dd>${cierreGuardado.nombre_cajera}</dd></div>
-        <div class="fila-concepto"><dt>Sede / Caja</dt><dd>${cierreGuardado.nombre_sede} — ${cierreGuardado.nombre_caja}</dd></div>
+        <div class="fila-concepto"><dt>Responsable</dt><dd>${turno.nombre_cajera}</dd></div>
+        <div class="fila-concepto"><dt>Sede / Caja</dt><dd>${turno.nombre_sede} — ${turno.nombre_caja}</dd></div>
         <div class="fila-concepto"><dt>Hora de cierre</dt><dd class="campo-tabular">${formatearFechaHora(cierreGuardado.fecha_cierre)}</dd></div>
         <div class="fila-concepto"><dt>Movimientos</dt><dd class="campo-tabular">${resumen.total_registros} registros</dd></div>
       `;
-    } catch {
+    } catch (error) {
       modalConfirmar.classList.add('oculto');
-      textoAlerta.textContent = 'No se pudo finalizar el cierre. Intenta nuevamente.';
+      textoAlerta.textContent = error.message || 'No se pudo finalizar el cierre.';
       alerta.classList.remove('oculto');
       btnConfirmarCierre.disabled = false;
       btnConfirmarCierre.textContent = 'Confirmar Cierre';
     }
   });
 
-  // Cerrar sesión
   const modalSalir = document.getElementById('modal-cerrar-sesion');
   document.getElementById('boton-abrir-salir')?.addEventListener('click', () => {
     modalSalir.classList.remove('oculto');

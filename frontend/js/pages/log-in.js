@@ -59,7 +59,7 @@ function inicializarLogin() {
         SIN_CONEXION: 'Sin conexión a internet. Verifica tu red para iniciar sesión.'
       };
 
-      mostrarError(mensajes[error.message] || 'No se pudo conectar con el servidor.');
+      mostrarError(mensajes[error.message] || error.message || 'No se pudo conectar con el servidor.');
       establecerEstadoCarga(false);
     }
   });

@@ -2,15 +2,13 @@ import {
   obtenerSesionActiva,
   cerrarSesion
 } from '../../services/autenticacion_service.js';
-import { obtenerTurnoActivo } from '../../services/turno_service.js';
-import { obtenerMovimientosPorTurno } from '../../services/movimientos_service.js';
+import { obtenerTurnoActivoRemoto } from '../../services/turno_service.js';
+import { obtenerResumenYHistorialTurno } from '../../services/movimientos_service.js';
 
 const ETIQUETAS_TIPO = {
   CXC: 'CXC',
-  FIADO: 'CXC',
   TRANSFERENCIA: 'Transferencia',
   EFECTIVO: 'Efectivo',
-  ABONO_EFECTIVO: 'Efectivo',
   SALIDA: 'Salidas',
   FACTURA_PROVEEDORES: 'Factura Prov.'
 };
@@ -19,9 +17,11 @@ function formatearCOP(valor) {
   return `$${new Intl.NumberFormat('es-CO').format(Number(valor || 0))}`;
 }
 
-function formatearHora(isoString) {
-  if (!isoString) return '—';
-  const fecha = new Date(isoString);
+function formatearHora(fechaTexto) {
+  if (!fechaTexto) return '—';
+  const fecha = new Date(String(fechaTexto).replace(' ', 'T'));
+  if (Number.isNaN(fecha.getTime())) return String(fechaTexto).slice(11, 16) || '—';
+
   return fecha.toLocaleTimeString('es-CO', {
     hour: '2-digit',
     minute: '2-digit',
@@ -31,22 +31,29 @@ function formatearHora(isoString) {
 
 function obtenerDetalleMovimiento(mov) {
   if (mov.cliente) return mov.cliente;
-  if (mov.plataforma) return mov.observacion ? `${mov.plataforma} - ${mov.observacion}` : mov.plataforma;
-  if (mov.concepto) return mov.observacion ? `${mov.concepto} - ${mov.observacion}` : mov.concepto;
-  if (mov.categoria) return mov.beneficiario ? `${mov.categoria} (${mov.beneficiario})` : mov.categoria;
   if (mov.proveedor) return mov.proveedor;
+  if (mov.categoria) {
+    const extra = mov.beneficiario || mov.observacion;
+    return extra ? `${mov.categoria} - ${extra}` : mov.categoria;
+  }
   return mov.observacion || '—';
 }
 
-function inicializarHistorial() {
+async function inicializarHistorial() {
   const sesion = obtenerSesionActiva();
   if (!sesion?.usuario || sesion.usuario.rol !== 'Cajero') {
     window.location.href = '../auth/login.html';
     return;
   }
 
-  const turno = obtenerTurnoActivo();
-  if (!turno || turno.id_usuario !== sesion.usuario.id_usuario) {
+  let turno;
+  try {
+    turno = await obtenerTurnoActivoRemoto();
+  } catch {
+    return;
+  }
+
+  if (!turno) {
     window.location.href = './apertura_turno.html';
     return;
   }
@@ -58,7 +65,16 @@ function inicializarHistorial() {
   const inputBusqueda = document.getElementById('filtro-busqueda');
   const selectTipo = document.getElementById('filtro-tipo');
 
-  const todosLosMovimientos = obtenerMovimientosPorTurno(turno.id_turno);
+  let todosLosMovimientos = [];
+
+  try {
+    const { movimientos } = await obtenerResumenYHistorialTurno();
+    todosLosMovimientos = movimientos || [];
+  } catch (error) {
+    estadoVacio.querySelector('p').textContent = error.message;
+    envoltorioTabla.classList.add('oculto');
+    estadoVacio.classList.remove('oculto');
+  }
 
   function renderizarTabla() {
     const texto = inputBusqueda.value.trim().toLowerCase();
@@ -112,15 +128,14 @@ function inicializarHistorial() {
   inputBusqueda.addEventListener('input', renderizarTabla);
   selectTipo.addEventListener('change', renderizarTabla);
 
-  // Modal cerrar sesión
   const modalSalir = document.getElementById('modal-cerrar-sesion');
-  document.getElementById('boton-abrir-salir').addEventListener('click', () => {
+  document.getElementById('boton-abrir-salir')?.addEventListener('click', () => {
     modalSalir.classList.remove('oculto');
   });
-  document.getElementById('boton-cancelar-salir').addEventListener('click', () => {
+  document.getElementById('boton-cancelar-salir')?.addEventListener('click', () => {
     modalSalir.classList.add('oculto');
   });
-  document.getElementById('boton-confirmar-salir').addEventListener('click', () => {
+  document.getElementById('boton-confirmar-salir')?.addEventListener('click', () => {
     cerrarSesion();
     window.location.href = '../auth/login.html';
   });
