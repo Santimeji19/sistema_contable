@@ -15,25 +15,60 @@ class MovimientoModel
         ?string $observacion,
         ?string $codigoLocal
     ): int {
-        $stmt = $pdo->prepare(
-            'INSERT INTO movimientos_turno_caja
-             (id_turno_caja, id_usuario_registro, codigo_transaccion_local,
-              tipo_movimiento, categoria_movimiento, beneficiario, monto_movimiento, observacion)
-             VALUES (:id_turno, :id_usuario, :codigo_local,
-                     :tipo, :categoria, :beneficiario, :monto, :observacion)'
-        );
-        $stmt->execute([
-            ':id_turno' => $idTurno,
-            ':id_usuario' => $idUsuario,
-            ':codigo_local' => $codigoLocal,
-            ':tipo' => $tipo,
-            ':categoria' => $categoria,
-            ':beneficiario' => $beneficiario,
-            ':monto' => $monto,
-            ':observacion' => $observacion,
-        ]);
+        // 1. Idempotencia: si este codigo_transaccion_local ya fue guardado, devolver su ID sin duplicar
+        if ($codigoLocal !== null && $codigoLocal !== '') {
+            $stmtExistente = $pdo->prepare(
+                'SELECT id_movimiento_turno
+                 FROM movimientos_turno_caja
+                 WHERE codigo_transaccion_local = :codigo_local
+                 LIMIT 1'
+            );
+            $stmtExistente->execute([':codigo_local' => $codigoLocal]);
+            $idExistente = $stmtExistente->fetchColumn();
 
-        return (int) $pdo->lastInsertId();
+            if ($idExistente !== false) {
+                return (int) $idExistente;
+            }
+        }
+
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO movimientos_turno_caja
+                 (id_turno_caja, id_usuario_registro, codigo_transaccion_local,
+                  tipo_movimiento, categoria_movimiento, beneficiario, monto_movimiento, observacion)
+                 VALUES (:id_turno, :id_usuario, :codigo_local,
+                         :tipo, :categoria, :beneficiario, :monto, :observacion)'
+            );
+            $stmt->execute([
+                ':id_turno' => $idTurno,
+                ':id_usuario' => $idUsuario,
+                ':codigo_local' => $codigoLocal,
+                ':tipo' => $tipo,
+                ':categoria' => $categoria,
+                ':beneficiario' => $beneficiario,
+                ':monto' => $monto,
+                ':observacion' => $observacion,
+            ]);
+
+            return (int) $pdo->lastInsertId();
+        } catch (PDOException $e) {
+            // Respaldo ante condición de carrera si existe índice UNIQUE en codigo_transaccion_local
+            if ($e->getCode() === '23000' && $codigoLocal !== null && $codigoLocal !== '') {
+                $stmtDup = $pdo->prepare(
+                    'SELECT id_movimiento_turno
+                     FROM movimientos_turno_caja
+                     WHERE codigo_transaccion_local = :codigo_local
+                     LIMIT 1'
+                );
+                $stmtDup->execute([':codigo_local' => $codigoLocal]);
+                $idDup = $stmtDup->fetchColumn();
+
+                if ($idDup !== false) {
+                    return (int) $idDup;
+                }
+            }
+            throw $e;
+        }
     }
 
     public static function listarMovimientosCajaPorTurno(PDO $pdo, int $idTurno): array
@@ -58,12 +93,14 @@ class MovimientoModel
 
     public static function buscarOCrearProveedor(PDO $pdo, string $razonSocial): int
     {
+        $razonLimpia = trim($razonSocial);
+
         $stmt = $pdo->prepare(
             'SELECT id_proveedor FROM proveedores
-             WHERE LOWER(razon_social_proveedor) = LOWER(:razon)
+             WHERE LOWER(TRIM(razon_social_proveedor)) = LOWER(:razon)
              LIMIT 1'
         );
-        $stmt->execute([':razon' => $razonSocial]);
+        $stmt->execute([':razon' => $razonLimpia]);
         $existente = $stmt->fetch();
 
         if ($existente) {
@@ -73,7 +110,7 @@ class MovimientoModel
         $stmtInsert = $pdo->prepare(
             'INSERT INTO proveedores (razon_social_proveedor) VALUES (:razon)'
         );
-        $stmtInsert->execute([':razon' => $razonSocial]);
+        $stmtInsert->execute([':razon' => $razonLimpia]);
 
         return (int) $pdo->lastInsertId();
     }
@@ -86,6 +123,29 @@ class MovimientoModel
         string $numeroFactura,
         float $monto
     ): int {
+        $facturaLimpia = trim($numeroFactura);
+
+        // Evitar duplicar una factura activa del mismo proveedor en la misma sede
+        $stmtExistente = $pdo->prepare(
+            "SELECT id_factura_proveedor
+             FROM facturas_proveedores
+             WHERE id_sede = :id_sede
+               AND id_proveedor = :id_proveedor
+               AND LOWER(TRIM(numero_factura_remision)) = LOWER(:factura)
+               AND estado_registro = 'activo'
+             LIMIT 1"
+        );
+        $stmtExistente->execute([
+            ':id_sede' => $idSede,
+            ':id_proveedor' => $idProveedor,
+            ':factura' => $facturaLimpia,
+        ]);
+        $idExistente = $stmtExistente->fetchColumn();
+
+        if ($idExistente !== false) {
+            return (int) $idExistente;
+        }
+
         $stmt = $pdo->prepare(
             "INSERT INTO facturas_proveedores
              (id_sede, id_proveedor, id_usuario_registro, numero_factura_remision,
@@ -96,7 +156,7 @@ class MovimientoModel
             ':id_sede' => $idSede,
             ':id_proveedor' => $idProveedor,
             ':id_usuario' => $idUsuario,
-            ':factura' => $numeroFactura,
+            ':factura' => $facturaLimpia,
             ':monto' => $monto,
         ]);
 

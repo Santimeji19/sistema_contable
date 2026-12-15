@@ -61,19 +61,89 @@ class TurnoModel
         float $baseInicial,
         ?string $codigoLocal
     ): int {
-        $stmt = $pdo->prepare(
-            "INSERT INTO turnos_caja
-             (id_caja, id_usuario_apertura, codigo_transaccion_local, monto_base_inicial, estado_turno)
-             VALUES (:id_caja, :id_usuario, :codigo_local, :base_inicial, 'abierto')"
-        );
-        $stmt->execute([
-            ':id_caja' => $idCaja,
-            ':id_usuario' => $idUsuario,
-            ':codigo_local' => $codigoLocal,
-            ':base_inicial' => $baseInicial,
-        ]);
+        $transaccionPropia = !$pdo->inTransaction();
+        if ($transaccionPropia) {
+            $pdo->beginTransaction();
+        }
 
-        return (int) $pdo->lastInsertId();
+        try {
+            // 1. Idempotencia: si el mismo codigo_transaccion_local ya existe, devolver ese turno
+            if ($codigoLocal !== null && $codigoLocal !== '') {
+                $stmtCodigo = $pdo->prepare(
+                    'SELECT id_turno_caja
+                     FROM turnos_caja
+                     WHERE codigo_transaccion_local = :codigo_local
+                     LIMIT 1'
+                );
+                $stmtCodigo->execute([':codigo_local' => $codigoLocal]);
+                $existentePorCodigo = $stmtCodigo->fetchColumn();
+
+                if ($existentePorCodigo !== false) {
+                    if ($transaccionPropia) {
+                        $pdo->commit();
+                    }
+                    return (int) $existentePorCodigo;
+                }
+            }
+
+            // 2. Evitar doble turno abierto para el mismo usuario (bloqueo de fila)
+            $stmtUsuario = $pdo->prepare(
+                "SELECT id_turno_caja
+                 FROM turnos_caja
+                 WHERE id_usuario_apertura = :id_usuario AND estado_turno = 'abierto'
+                 ORDER BY id_turno_caja DESC
+                 LIMIT 1
+                 FOR UPDATE"
+            );
+            $stmtUsuario->execute([':id_usuario' => $idUsuario]);
+            $turnoUsuario = $stmtUsuario->fetchColumn();
+
+            if ($turnoUsuario !== false) {
+                if ($transaccionPropia) {
+                    $pdo->commit();
+                }
+                return (int) $turnoUsuario;
+            }
+
+            // 3. Evitar que otra persona abra una caja que ya tiene un turno abierto
+            $stmtCaja = $pdo->prepare(
+                "SELECT id_turno_caja
+                 FROM turnos_caja
+                 WHERE id_caja = :id_caja AND estado_turno = 'abierto'
+                 LIMIT 1
+                 FOR UPDATE"
+            );
+            $stmtCaja->execute([':id_caja' => $idCaja]);
+            if ($stmtCaja->fetchColumn() !== false) {
+                throw new RuntimeException('Esta caja ya tiene un turno abierto actualmente.');
+            }
+
+            // 4. Insertar turno nuevo
+            $stmt = $pdo->prepare(
+                "INSERT INTO turnos_caja
+                 (id_caja, id_usuario_apertura, codigo_transaccion_local, monto_base_inicial, estado_turno)
+                 VALUES (:id_caja, :id_usuario, :codigo_local, :base_inicial, 'abierto')"
+            );
+            $stmt->execute([
+                ':id_caja' => $idCaja,
+                ':id_usuario' => $idUsuario,
+                ':codigo_local' => $codigoLocal,
+                ':base_inicial' => $baseInicial,
+            ]);
+
+            $idNuevo = (int) $pdo->lastInsertId();
+
+            if ($transaccionPropia) {
+                $pdo->commit();
+            }
+
+            return $idNuevo;
+        } catch (Throwable $e) {
+            if ($transaccionPropia && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public static function marcarPendienteArqueo(PDO $pdo, int $idTurno, ?string $observacion): void
@@ -83,7 +153,8 @@ class TurnoModel
              SET estado_turno = 'pendiente_arqueo',
                  fecha_hora_cierre = NOW(),
                  observacion_cierre = :observacion
-             WHERE id_turno_caja = :id_turno"
+             WHERE id_turno_caja = :id_turno
+               AND estado_turno = 'abierto'"
         );
         $stmt->execute([
             ':observacion' => $observacion,

@@ -1,0 +1,10 @@
+RewriteEngine On
+
+# Preservar el header Authorization para JWT
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [e=HTTP_AUTHORIZATION:%1]
+
+# Redirigir todas las peticiones que no sean archivos físicos a index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

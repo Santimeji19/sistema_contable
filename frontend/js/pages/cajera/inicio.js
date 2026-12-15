@@ -4,6 +4,7 @@ import {
 } from '../../services/autenticacion_service.js';
 import { obtenerTurnoActivoRemoto } from '../../services/turno_service.js';
 import {
+  generarCodigoTransaccion,
   obtenerResumenYHistorialTurno,
   registrarCxc,
   registrarMovimientoCaja,
@@ -19,7 +20,7 @@ import {
   marcarTodasNotificacionesLeidas
 } from '../../services/notificaciones_carne_service.js';
 
-const INTERVALO_POLLING_MS = 20000;
+const INTERVALO_POLLING_MS = 30000;
 
 function formatearCOP(valor) {
   return `$ ${new Intl.NumberFormat('es-CO').format(Number(valor || 0))}`;
@@ -46,6 +47,11 @@ function abrirModal(modal) {
   if (!modal) return;
   modal.classList.remove('oculto');
   modal.style.display = 'flex';
+  const formulario = modal.querySelector('form');
+  if (formulario) {
+    formulario.dataset.codigoTx = generarCodigoTransaccion();
+    limpiarErrorEnFormulario(formulario);
+  }
   const primerCampo = modal.querySelector('input, select, textarea');
   if (primerCampo) primerCampo.focus();
 }
@@ -53,8 +59,25 @@ function abrirModal(modal) {
 function cerrarModal(modal) {
   if (!modal) return;
   modal.classList.add('oculto');
-  modal.style.display = '';
+  modal.style.display = 'none';
   modal.querySelector('.error-inline-modal')?.remove();
+}
+
+function mostrarToastExito(mensaje) {
+  let toast = document.getElementById('toast-confirmacion-global');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast-confirmacion-global';
+    toast.style.cssText =
+      'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#15803D;color:#FFFFFF;padding:0.75rem 1.25rem;border-radius:10px;font-size:0.875rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.2);z-index:9999;transition:opacity 0.25s ease;';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = mensaje;
+  toast.style.opacity = '1';
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => {
+    toast.style.opacity = '0';
+  }, 2800);
 }
 
 function mostrarErrorEnFormulario(formulario, mensaje) {
@@ -63,7 +86,7 @@ function mostrarErrorEnFormulario(formulario, mensaje) {
     alerta = document.createElement('p');
     alerta.className = 'error-inline-modal';
     alerta.style.cssText =
-      'background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;border-radius:8px;padding:0.55rem 0.75rem;font-size:0.8rem;font-weight:600;margin:0;';
+      'background:#FEE2E2;color:#B91C1C;border:1px solid #FECACA;border-radius:8px;padding:0.55rem 0.75rem;font-size:0.8rem;font-weight:600;margin:0 0 0.75rem 0;';
     formulario.prepend(alerta);
   }
   alerta.textContent = mensaje;
@@ -75,7 +98,50 @@ function limpiarErrorEnFormulario(formulario) {
 
 function alternarEstadoEnvio(formulario, cargando) {
   const boton = formulario.querySelector('button[type="submit"]');
-  if (boton) boton.disabled = cargando;
+  if (!boton) return;
+
+  if (cargando) {
+    if (!boton.dataset.textoOriginal) {
+      boton.dataset.textoOriginal = boton.textContent.trim();
+    }
+    boton.disabled = true;
+    boton.textContent = 'Guardando...';
+  } else {
+    boton.disabled = false;
+    if (boton.dataset.textoOriginal) {
+      boton.textContent = boton.dataset.textoOriginal;
+    }
+  }
+}
+
+async function ejecutarEnvioFormulario(formulario, accionGuardar, mensajeExito, callbackPostExito) {
+  if (formulario.dataset.enviando === '1') return;
+
+  limpiarErrorEnFormulario(formulario);
+  formulario.dataset.enviando = '1';
+  alternarEstadoEnvio(formulario, true);
+
+  const codigoTx = formulario.dataset.codigoTx || generarCodigoTransaccion();
+  formulario.dataset.codigoTx = codigoTx;
+
+  try {
+    await accionGuardar(codigoTx);
+    formulario.reset();
+    delete formulario.dataset.codigoTx;
+
+    const modalContenedor = formulario.closest('.fondo-modal') || formulario.closest('[id^="modal-"]');
+    cerrarModal(modalContenedor);
+    mostrarToastExito(mensajeExito);
+
+    if (callbackPostExito) {
+      await callbackPostExito();
+    }
+  } catch (error) {
+    mostrarErrorEnFormulario(formulario, error.message || 'No se pudo guardar el registro.');
+  } finally {
+    formulario.dataset.enviando = '0';
+    alternarEstadoEnvio(formulario, false);
+  }
 }
 
 async function inicializarInicioCajera() {
@@ -108,6 +174,7 @@ async function inicializarInicioCajera() {
   if (elBase) elBase.textContent = formatearCOP(turno.base_inicial);
 
   let trasladoSeleccionadoId = null;
+  let pollingEnCurso = false;
 
   document.querySelectorAll('.campo-cop').forEach((input) => {
     input.addEventListener('input', () => {
@@ -126,7 +193,7 @@ async function inicializarInicioCajera() {
 
     const botonCerrar = evento.target.closest('[data-cerrar-modal]');
     if (botonCerrar) {
-      cerrarModal(botonCerrar.closest('.fondo-modal'));
+      cerrarModal(botonCerrar.closest('.fondo-modal') || botonCerrar.closest('[id^="modal-"]'));
       return;
     }
 
@@ -160,7 +227,7 @@ async function inicializarInicioCajera() {
     }
   });
 
-  // Cerrar sesión
+  // Cerrar sesión (conserva el turno abierto en BD)
   const modalSalir = document.getElementById('modal-cerrar-sesion');
   document.getElementById('boton-abrir-salir')?.addEventListener('click', () => abrirModal(modalSalir));
   document.getElementById('boton-confirmar-salir')?.addEventListener('click', () => {
@@ -172,8 +239,6 @@ async function inicializarInicioCajera() {
   const formCxc = document.getElementById('form-cxc');
   formCxc?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formCxc);
-
     const cliente = document.getElementById('cxc-cliente')?.value.trim() || '';
     const factura = document.getElementById('cxc-factura')?.value.trim() || '';
     const monto = extraerNumero(document.getElementById('cxc-monto')?.value);
@@ -184,25 +249,18 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formCxc, true);
-    try {
-      await registrarCxc({ cliente, factura, monto, saldo_favor });
-      formCxc.reset();
-      cerrarModal(formCxc.closest('.fondo-modal'));
-      await actualizarResumen();
-    } catch (error) {
-      mostrarErrorEnFormulario(formCxc, error.message);
-    } finally {
-      alternarEstadoEnvio(formCxc, false);
-    }
+    await ejecutarEnvioFormulario(
+      formCxc,
+      (codigoTx) => registrarCxc({ cliente, factura, monto, saldo_favor, codigo_transaccion_local: codigoTx }),
+      'CXC registrado correctamente.',
+      actualizarResumen
+    );
   });
 
   // 2. Transferencia
   const formTransferencia = document.getElementById('form-transferencia');
   formTransferencia?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formTransferencia);
-
     const plataforma = document.getElementById('transf-banco')?.value || '';
     const monto = extraerNumero(document.getElementById('transf-monto')?.value);
     const observacion = document.getElementById('transf-obs')?.value.trim() || '';
@@ -212,25 +270,25 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formTransferencia, true);
-    try {
-      await registrarMovimientoCaja({ tipo: 'TRANSFERENCIA', plataforma, monto, observacion });
-      formTransferencia.reset();
-      cerrarModal(formTransferencia.closest('.fondo-modal'));
-      await actualizarResumen();
-    } catch (error) {
-      mostrarErrorEnFormulario(formTransferencia, error.message);
-    } finally {
-      alternarEstadoEnvio(formTransferencia, false);
-    }
+    await ejecutarEnvioFormulario(
+      formTransferencia,
+      (codigoTx) =>
+        registrarMovimientoCaja({
+          tipo: 'TRANSFERENCIA',
+          plataforma,
+          monto,
+          observacion,
+          codigo_transaccion_local: codigoTx
+        }),
+      'Transferencia registrada correctamente.',
+      actualizarResumen
+    );
   });
 
   // 3. Efectivo
   const formEfectivo = document.getElementById('form-efectivo');
   formEfectivo?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formEfectivo);
-
     const concepto = document.getElementById('efec-concepto')?.value || '';
     const monto = extraerNumero(document.getElementById('efec-monto')?.value);
     const observacion = document.getElementById('efec-obs')?.value.trim() || '';
@@ -240,25 +298,25 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formEfectivo, true);
-    try {
-      await registrarMovimientoCaja({ tipo: 'EFECTIVO', concepto, monto, observacion });
-      formEfectivo.reset();
-      cerrarModal(formEfectivo.closest('.fondo-modal'));
-      await actualizarResumen();
-    } catch (error) {
-      mostrarErrorEnFormulario(formEfectivo, error.message);
-    } finally {
-      alternarEstadoEnvio(formEfectivo, false);
-    }
+    await ejecutarEnvioFormulario(
+      formEfectivo,
+      (codigoTx) =>
+        registrarMovimientoCaja({
+          tipo: 'EFECTIVO',
+          concepto,
+          monto,
+          observacion,
+          codigo_transaccion_local: codigoTx
+        }),
+      'Movimiento de efectivo registrado.',
+      actualizarResumen
+    );
   });
 
   // 4. Salidas
   const formSalidas = document.getElementById('form-salidas');
   formSalidas?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formSalidas);
-
     const categoria = document.getElementById('salida-categoria')?.value || '';
     const beneficiario = document.getElementById('salida-beneficiario')?.value.trim() || '';
     const monto = extraerNumero(document.getElementById('salida-monto')?.value);
@@ -269,25 +327,26 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formSalidas, true);
-    try {
-      await registrarMovimientoCaja({ tipo: 'SALIDA', categoria, beneficiario, monto, observacion });
-      formSalidas.reset();
-      cerrarModal(formSalidas.closest('.fondo-modal'));
-      await actualizarResumen();
-    } catch (error) {
-      mostrarErrorEnFormulario(formSalidas, error.message);
-    } finally {
-      alternarEstadoEnvio(formSalidas, false);
-    }
+    await ejecutarEnvioFormulario(
+      formSalidas,
+      (codigoTx) =>
+        registrarMovimientoCaja({
+          tipo: 'SALIDA',
+          categoria,
+          beneficiario,
+          monto,
+          observacion,
+          codigo_transaccion_local: codigoTx
+        }),
+      'Salida registrada correctamente.',
+      actualizarResumen
+    );
   });
 
   // 5. Entrada y salida (Movimientos de carne)
   const formEntradaSalida = document.getElementById('form-entrada-salida');
   formEntradaSalida?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formEntradaSalida);
-
     const tipo = document.getElementById('carne-tipo')?.value || 'Traslado de carne';
     const sede_destino = document.getElementById('carne-sede')?.value || '';
     const peso = document.getElementById('carne-peso')?.value.trim() || '';
@@ -299,25 +358,18 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formEntradaSalida, true);
-    try {
-      await registrarMovimientoCarne({ tipo, sede_destino, peso, corte, observacion });
-      formEntradaSalida.reset();
-      cerrarModal(formEntradaSalida.closest('.fondo-modal'));
-      await sincronizarAlertasEnSegundoPlano();
-    } catch (error) {
-      mostrarErrorEnFormulario(formEntradaSalida, error.message);
-    } finally {
-      alternarEstadoEnvio(formEntradaSalida, false);
-    }
+    await ejecutarEnvioFormulario(
+      formEntradaSalida,
+      () => registrarMovimientoCarne({ tipo, sede_destino, peso, corte, observacion }),
+      'Traslado de carne registrado.',
+      sincronizarAlertasEnSegundoPlano
+    );
   });
 
   // 6. Factura Proveedores
   const formFacturaProv = document.getElementById('form-factura-proveedores');
   formFacturaProv?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formFacturaProv);
-
     const proveedor = document.getElementById('prov-nombre')?.value.trim() || '';
     const factura = document.getElementById('prov-factura')?.value.trim() || '';
     const monto = extraerNumero(document.getElementById('prov-monto')?.value);
@@ -327,24 +379,18 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formFacturaProv, true);
-    try {
-      await registrarFacturaProveedor({ proveedor, factura, monto });
-      formFacturaProv.reset();
-      cerrarModal(formFacturaProv.closest('.fondo-modal'));
-      await actualizarResumen();
-    } catch (error) {
-      mostrarErrorEnFormulario(formFacturaProv, error.message);
-    } finally {
-      alternarEstadoEnvio(formFacturaProv, false);
-    }
+    await ejecutarEnvioFormulario(
+      formFacturaProv,
+      () => registrarFacturaProveedor({ proveedor, factura, monto }),
+      'Factura de proveedor registrada.',
+      actualizarResumen
+    );
   });
 
   // Reportar Novedad en traslado
   const formNovedad = document.getElementById('form-reportar-novedad');
   formNovedad?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    limpiarErrorEnFormulario(formNovedad);
     if (!trasladoSeleccionadoId) return;
 
     const observacion = document.getElementById('novedad-observacion')?.value.trim() || '';
@@ -353,18 +399,15 @@ async function inicializarInicioCajera() {
       return;
     }
 
-    alternarEstadoEnvio(formNovedad, true);
-    try {
-      await reportarNovedadTraslado(trasladoSeleccionadoId, observacion);
-      trasladoSeleccionadoId = null;
-      formNovedad.reset();
-      cerrarModal(formNovedad.closest('.fondo-modal'));
-      await sincronizarAlertasEnSegundoPlano();
-    } catch (error) {
-      mostrarErrorEnFormulario(formNovedad, error.message);
-    } finally {
-      alternarEstadoEnvio(formNovedad, false);
-    }
+    await ejecutarEnvioFormulario(
+      formNovedad,
+      () => reportarNovedadTraslado(trasladoSeleccionadoId, observacion),
+      'Novedad reportada correctamente.',
+      async () => {
+        trasladoSeleccionadoId = null;
+        await sincronizarAlertasEnSegundoPlano();
+      }
+    );
   });
 
   async function actualizarResumen() {
@@ -432,12 +475,14 @@ async function inicializarInicioCajera() {
         });
 
         card.querySelector('.btn-traslado-aprobar').addEventListener('click', async (ev) => {
-          ev.currentTarget.disabled = true;
+          const btn = ev.currentTarget;
+          btn.disabled = true;
           try {
             await confirmarTraslado(t.id_traslado);
+            mostrarToastExito('Traslado confirmado.');
             await sincronizarAlertasEnSegundoPlano();
           } catch (error) {
-            ev.currentTarget.disabled = false;
+            btn.disabled = false;
             console.error(error.message);
           }
         });
@@ -493,7 +538,8 @@ async function inicializarInicioCajera() {
   }
 
   async function sincronizarAlertasEnSegundoPlano() {
-    if (document.hidden || !navigator.onLine) return;
+    if (document.hidden || !navigator.onLine || pollingEnCurso) return;
+    pollingEnCurso = true;
 
     try {
       const [resumenNotis] = await Promise.all([
@@ -502,11 +548,12 @@ async function inicializarInicioCajera() {
       ]);
       actualizarBadgeCampana(resumenNotis?.sin_leer || 0);
     } catch {
-      // Silencioso en polling para no interrumpir a la cajera
+      // Silencioso en polling
+    } finally {
+      pollingEnCurso = false;
     }
   }
 
-  // Carga inicial + polling automático cada 20 segundos
   await Promise.all([actualizarResumen(), sincronizarAlertasEnSegundoPlano()]);
   setInterval(sincronizarAlertasEnSegundoPlano, INTERVALO_POLLING_MS);
   document.addEventListener('visibilitychange', () => {

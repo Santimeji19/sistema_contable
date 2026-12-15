@@ -1,14 +1,23 @@
 import { peticionApi } from './api_client.js';
 
-function generarCodigoLocal() {
-  return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : null;
+export function generarCodigoTransaccion() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 export async function obtenerResumenYHistorialTurno() {
   return peticionApi('/api/movimientos/turno');
 }
 
-export async function registrarCxc({ cliente, factura, monto, saldo_favor = 0 }) {
+export async function registrarCxc({
+  cliente,
+  factura,
+  monto,
+  saldo_favor = 0,
+  codigo_transaccion_local = generarCodigoTransaccion()
+}) {
   return peticionApi('/api/movimientos/cxc', {
     metodo: 'POST',
     cuerpo: {
@@ -16,7 +25,7 @@ export async function registrarCxc({ cliente, factura, monto, saldo_favor = 0 })
       factura,
       monto: Number(monto),
       saldo_favor: Number(saldo_favor || 0),
-      codigo_transaccion_local: generarCodigoLocal()
+      codigo_transaccion_local
     }
   });
 }
@@ -28,7 +37,8 @@ export async function registrarMovimientoCaja({
   concepto = '',
   beneficiario = '',
   monto,
-  observacion = ''
+  observacion = '',
+  codigo_transaccion_local = generarCodigoTransaccion()
 }) {
   return peticionApi('/api/movimientos/caja', {
     metodo: 'POST',
@@ -38,7 +48,7 @@ export async function registrarMovimientoCaja({
       beneficiario,
       monto: Number(monto),
       observacion,
-      codigo_transaccion_local: generarCodigoLocal()
+      codigo_transaccion_local
     }
   });
 }

@@ -1,6 +1,7 @@
 export const API_BASE_URL = 'https://sistemacontable-production-96367327.up.railway.app';
 
 const CLAVE_SESION = 'rebarato_sesion_activa';
+const TIMEOUT_MS = 15000;
 
 function obtenerTokenActual() {
   try {
@@ -27,15 +28,24 @@ export async function peticionApi(ruta, { metodo = 'GET', cuerpo = null, requier
     }
   }
 
+  const controlador = new AbortController();
+  const temporizador = setTimeout(() => controlador.abort(), TIMEOUT_MS);
+
   let respuesta;
   try {
     respuesta = await fetch(`${API_BASE_URL}${ruta}`, {
       method: metodo,
       headers,
-      body: cuerpo !== null ? JSON.stringify(cuerpo) : undefined
+      body: cuerpo !== null ? JSON.stringify(cuerpo) : undefined,
+      signal: controlador.signal
     });
-  } catch {
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error('El servidor tardó demasiado en responder. Intenta nuevamente.');
+    }
     throw new Error('No se pudo conectar con el servidor. Verifica tu conexión.');
+  } finally {
+    clearTimeout(temporizador);
   }
 
   const json = await respuesta.json().catch(() => null);
