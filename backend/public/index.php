@@ -51,6 +51,9 @@ match (true) {
     $metodo === 'GET' && $ruta === '/api/turnos/activo' => TurnoController::obtenerTurnoActivo(),
     $metodo === 'POST' && $ruta === '/api/turnos/abrir' => TurnoController::abrirTurno(),
     $metodo === 'POST' && $ruta === '/api/turnos/cerrar' => TurnoController::cerrarTurno(),
+    if ($metodo === 'GET' && $ruta === '/api/turnos/historial') {
+    TurnoController::listarHistorial();
+}
 
     // Movimientos, CXC y Factura Proveedores
     $metodo === 'GET' && $ruta === '/api/movimientos/turno' => MovimientoController::obtenerResumenYHistorial(),

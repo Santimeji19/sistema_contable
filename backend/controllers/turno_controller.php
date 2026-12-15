@@ -24,6 +24,17 @@ class TurnoController
         responderExito($turno);
     }
 
+    public static function listarHistorial(): void
+    {
+        $sesion = exigirAutenticacion(['Cajero', 'Contadora', 'Administrador']);
+        $pdo = ConexionBD::obtener();
+
+        $idUsuarioFiltro = ($sesion['rol'] === 'Cajero') ? (int) $sesion['id_usuario'] : null;
+        $historial = TurnoModel::listarHistorialCierres($pdo, $idUsuarioFiltro, 30);
+
+        responderExito($historial);
+    }
+
     public static function abrirTurno(): void
     {
         $sesion = exigirAutenticacion(['Cajero']);
@@ -39,10 +50,6 @@ class TurnoController
 
         $pdo = ConexionBD::obtener();
 
-        if (TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario'])) {
-            responderError('Ya tienes un turno abierto actualmente.', 409);
-        }
-
         $caja = TurnoModel::obtenerCajaActiva($pdo, $idCaja);
         if (!$caja) {
             responderError('La caja seleccionada no existe o está inactiva.', 404);
@@ -50,6 +57,12 @@ class TurnoController
 
         $pdo->beginTransaction();
         try {
+            $turnoExistente = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
+            if ($turnoExistente) {
+                $pdo->rollBack();
+                responderError('Ya tienes un turno abierto actualmente.', 409);
+            }
+
             $idTurno = TurnoModel::crearTurno(
                 $pdo,
                 $idCaja,
@@ -85,7 +98,9 @@ class TurnoController
                 'estado' => 'abierto',
             ], 'Turno abierto correctamente.', 201);
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -97,27 +112,36 @@ class TurnoController
         $observacion = trim((string) ($datos['observacion_cierre'] ?? ''));
 
         $pdo = ConexionBD::obtener();
-        $turno = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
-
-        if (!$turno) {
-            responderError('No tienes un turno abierto para cerrar.', 404);
-        }
 
         $pdo->beginTransaction();
         try {
-            TurnoModel::marcarPendienteArqueo(
+            $turno = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
+            if (!$turno) {
+                $pdo->rollBack();
+                responderError('No tienes un turno abierto para cerrar.', 404);
+            }
+
+            $idTurno = (int) $turno['id_turno'];
+            $resumen = TurnoModel::obtenerResumenMovimientosTurno($pdo, $idTurno);
+
+            $actualizado = TurnoModel::marcarPendienteArqueo(
                 $pdo,
-                (int) $turno['id_turno'],
+                $idTurno,
                 $observacion !== '' ? $observacion : null
             );
+
+            if (!$actualizado) {
+                $pdo->rollBack();
+                responderError('Este turno ya fue cerrado anteriormente.', 409);
+            }
 
             NotificacionService::emitir(
                 $pdo,
                 'CIERRE_TURNO',
                 'Turno pendiente de arqueo',
-                "{$sesion['nombre_completo']} cerró {$turno['nombre_caja']} ({$turno['nombre_sede']}). Pendiente de arqueo.",
+                "{$sesion['nombre_completo']} cerró {$turno['nombre_caja']} ({$turno['nombre_sede']}). Movimientos: {$resumen['total_movimientos']}. Pendiente de arqueo.",
                 'turnos_caja',
-                (int) $turno['id_turno'],
+                $idTurno,
                 (int) $sesion['id_usuario'],
                 (int) $turno['id_sede'],
                 ['Administrador', 'Contadora']
@@ -126,12 +150,15 @@ class TurnoController
             $pdo->commit();
 
             responderExito([
-                'id_turno' => (int) $turno['id_turno'],
+                'id_turno' => $idTurno,
                 'estado' => 'pendiente_arqueo',
                 'fecha_cierre' => date('c'),
+                'resumen' => $resumen,
             ], 'Turno cerrado y enviado para arqueo.');
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }

@@ -67,7 +67,6 @@ class TurnoModel
         }
 
         try {
-            // 1. Idempotencia: si el mismo codigo_transaccion_local ya existe, devolver ese turno
             if ($codigoLocal !== null && $codigoLocal !== '') {
                 $stmtCodigo = $pdo->prepare(
                     'SELECT id_turno_caja
@@ -86,7 +85,6 @@ class TurnoModel
                 }
             }
 
-            // 2. Evitar doble turno abierto para el mismo usuario (bloqueo de fila)
             $stmtUsuario = $pdo->prepare(
                 "SELECT id_turno_caja
                  FROM turnos_caja
@@ -105,7 +103,6 @@ class TurnoModel
                 return (int) $turnoUsuario;
             }
 
-            // 3. Evitar que otra persona abra una caja que ya tiene un turno abierto
             $stmtCaja = $pdo->prepare(
                 "SELECT id_turno_caja
                  FROM turnos_caja
@@ -118,7 +115,6 @@ class TurnoModel
                 throw new RuntimeException('Esta caja ya tiene un turno abierto actualmente.');
             }
 
-            // 4. Insertar turno nuevo
             $stmt = $pdo->prepare(
                 "INSERT INTO turnos_caja
                  (id_caja, id_usuario_apertura, codigo_transaccion_local, monto_base_inicial, estado_turno)
@@ -146,7 +142,30 @@ class TurnoModel
         }
     }
 
-    public static function marcarPendienteArqueo(PDO $pdo, int $idTurno, ?string $observacion): void
+    public static function obtenerResumenMovimientosTurno(PDO $pdo, int $idTurno): array
+    {
+        $stmt = $pdo->prepare(
+            "SELECT
+                COUNT(id_movimiento_turno) AS total_movimientos,
+                COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'TRANSFERENCIA' THEN monto_movimiento ELSE 0 END), 0) AS total_transferencias,
+                COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'EFECTIVO' THEN monto_movimiento ELSE 0 END), 0) AS total_efectivo,
+                COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'SALIDA' THEN monto_movimiento ELSE 0 END), 0) AS total_salidas
+             FROM movimientos_turno_caja
+             WHERE id_turno_caja = :id_turno
+               AND estado_registro = 'activo'"
+        );
+        $stmt->execute([':id_turno' => $idTurno]);
+        $fila = $stmt->fetch() ?: [];
+
+        return [
+            'total_movimientos' => (int) ($fila['total_movimientos'] ?? 0),
+            'transferencias' => (float) ($fila['total_transferencias'] ?? 0),
+            'efectivo' => (float) ($fila['total_efectivo'] ?? 0),
+            'salidas' => (float) ($fila['total_salidas'] ?? 0),
+        ];
+    }
+
+    public static function marcarPendienteArqueo(PDO $pdo, int $idTurno, ?string $observacion): bool
     {
         $stmt = $pdo->prepare(
             "UPDATE turnos_caja
@@ -160,5 +179,53 @@ class TurnoModel
             ':observacion' => $observacion,
             ':id_turno' => $idTurno,
         ]);
+
+        return $stmt->rowCount() > 0;
+    }
+
+    public static function listarHistorialCierres(PDO $pdo, ?int $idUsuario = null, int $limite = 30): array
+    {
+        $filtroUsuario = $idUsuario !== null ? 'AND t.id_usuario_apertura = :id_usuario' : '';
+        $limiteSeguro = max(1, min(100, $limite));
+
+        $sql = "SELECT
+                    t.id_turno_caja AS id_turno,
+                    t.id_caja,
+                    c.nombre_caja,
+                    s.id_sede,
+                    s.nombre_sede,
+                    t.id_usuario_apertura AS id_usuario,
+                    u.nombre_completo AS nombre_cajera,
+                    t.monto_base_inicial AS base_inicial,
+                    t.fecha_hora_apertura AS fecha_apertura,
+                    t.fecha_hora_cierre AS fecha_cierre,
+                    t.observacion_cierre,
+                    t.estado_turno AS estado,
+                    COUNT(m.id_movimiento_turno) AS total_movimientos,
+                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'TRANSFERENCIA' THEN m.monto_movimiento ELSE 0 END), 0) AS total_transferencias,
+                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'EFECTIVO' THEN m.monto_movimiento ELSE 0 END), 0) AS total_efectivo,
+                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'SALIDA' THEN m.monto_movimiento ELSE 0 END), 0) AS total_salidas
+                FROM turnos_caja t
+                INNER JOIN cajas c ON c.id_caja = t.id_caja
+                INNER JOIN sedes s ON s.id_sede = c.id_sede
+                INNER JOIN usuarios u ON u.id_usuario = t.id_usuario_apertura
+                LEFT JOIN movimientos_turno_caja m
+                    ON m.id_turno_caja = t.id_turno_caja AND m.estado_registro = 'activo'
+                WHERE t.estado_turno IN ('pendiente_arqueo', 'cerrado')
+                  {$filtroUsuario}
+                GROUP BY
+                    t.id_turno_caja, t.id_caja, c.nombre_caja, s.id_sede, s.nombre_sede,
+                    t.id_usuario_apertura, u.nombre_completo, t.monto_base_inicial,
+                    t.fecha_hora_apertura, t.fecha_hora_cierre, t.observacion_cierre, t.estado_turno
+                ORDER BY COALESCE(t.fecha_hora_cierre, t.fecha_hora_apertura) DESC
+                LIMIT {$limiteSeguro}";
+
+        $stmt = $pdo->prepare($sql);
+        if ($idUsuario !== null) {
+            $stmt->bindValue(':id_usuario', $idUsuario, PDO::PARAM_INT);
+        }
+        $stmt->execute();
+
+        return $stmt->fetchAll();
     }
 }
