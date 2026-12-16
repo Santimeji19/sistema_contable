@@ -71,7 +71,7 @@ final class ContadoraInicioModel
             SELECT
                 fp.id_factura_proveedor,
                 fp.id_proveedor,
-                p.nombre_proveedor AS proveedor,
+                p.razon_social_proveedor AS proveedor,
                 fp.numero_factura_remision,
                 s.nombre_sede,
                 fp.fecha_emision_factura,
