@@ -6,8 +6,7 @@ final class ContadoraInicioController
 {
     private static function autenticarContadora(): array
     {
-        $usuario = AutenticacionMiddleware::requerirRol(['Contadora', 'Administrador']);
-        return $usuario;
+        return exigirAutenticacion(['Contadora', 'Administrador']);
     }
 
     public static function obtenerDashboard(): void
