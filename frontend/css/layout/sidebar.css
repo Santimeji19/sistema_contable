@@ -1,0 +1,147 @@
+:root {
+  --rojo-principal: #c62828;
+  --rojo-hover: #b71c1c;
+  --fondo-sidebar: #efefef;
+  --ancho-sidebar: 248px;
+}
+
+.sidebar-definitivo {
+  width: var(--ancho-sidebar);
+  min-height: 100vh;
+  background-color: var(--fondo-sidebar);
+  border: 2px solid var(--rojo-principal);
+  border-left: none;
+  border-radius: 0 18px 18px 0;
+  padding: 1.75rem 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  transition: transform 0.25s ease;
+}
+
+.sidebar-marca {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+
+.sidebar-marca img {
+  width: 132px;
+  height: auto;
+  object-fit: contain;
+}
+
+.sidebar-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  flex: 1;
+}
+
+.sidebar-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--rojo-principal);
+  background-color: transparent;
+  color: var(--rojo-principal);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.1s ease;
+}
+
+.sidebar-link svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+}
+
+.sidebar-link:hover {
+  background-color: rgba(198, 40, 40, 0.1);
+}
+
+.sidebar-link.activo,
+.sidebar-link.activo:hover {
+  background-color: var(--rojo-principal);
+  color: #ffffff;
+}
+
+.sidebar-footer {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(198, 40, 40, 0.2);
+}
+
+.sidebar-btn-salir {
+  width: 100%;
+  cursor: pointer;
+  border-color: #6b7280;
+  color: #374151;
+}
+
+.sidebar-btn-salir:hover {
+  background-color: #374151;
+  color: #ffffff;
+}
+
+/* Botón hamburguesa y overlay para tablet/celular */
+.btn-menu-movil {
+  display: none;
+  position: fixed;
+  top: 0.85rem;
+  left: 0.85rem;
+  z-index: 950;
+  background: var(--rojo-principal);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  cursor: pointer;
+}
+
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 850;
+}
+
+@media (max-width: 960px) {
+  .btn-menu-movil {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar-definitivo {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-105%);
+  }
+
+  .sidebar-definitivo.abierto {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay.visible {
+    display: block;
+  }
+}

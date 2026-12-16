@@ -21,6 +21,8 @@ require_once __DIR__ . '/../models/cartera_model.php';
 require_once __DIR__ . '/../models/movimiento_model.php';
 require_once __DIR__ . '/../models/traslado_model.php';
 require_once __DIR__ . '/../models/notificacion_model.php';
+require_once __DIR__ . '/../models/contadora_inicio_model.php';
+
 
 // Controladores
 require_once __DIR__ . '/../controllers/autenticacion_controller.php';
@@ -28,6 +30,7 @@ require_once __DIR__ . '/../controllers/turno_controller.php';
 require_once __DIR__ . '/../controllers/movimiento_controller.php';
 require_once __DIR__ . '/../controllers/traslado_controller.php';
 require_once __DIR__ . '/../controllers/notificacion_controller.php';
+require_once __DIR__ . '/../controllers/contadora_inicio_controller.php';
 
 configurarCabecerasApi();
 
@@ -45,6 +48,11 @@ match (true) {
         ConexionBD::obtener()->query('SELECT 1');
         responderExito(['estado' => 'conectado'], 'Conexión a TiDB Cloud operativa.');
     })(),
+    
+    // Contadora — Módulo 1 (Inicio)
+    $metodo === 'GET' && $ruta === '/api/contadora/inicio' => ContadoraInicioController::obtenerDashboard(),
+    $metodo === 'POST' && $ruta === '/api/contadora/arqueos/aprobar' => ContadoraInicioController::aprobarArqueo(),
+    $metodo === 'POST' && $ruta === '/api/contadora/cxp/abonar' => ContadoraInicioController::registrarAbonoCxp(),
 
     // Autenticación
     $metodo === 'POST' && $ruta === '/api/auth/login' => AutenticacionController::login(),

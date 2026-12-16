@@ -1,0 +1,30 @@
+.pagina-contadora {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  background-color: #bdbdbd;
+  color: #111827;
+}
+
+.layout-contadora {
+  display: grid;
+  grid-template-columns: var(--ancho-sidebar, 248px) 1fr;
+  min-height: 100vh;
+  gap: 1.25rem;
+  padding-right: 1.25rem;
+  box-sizing: border-box;
+}
+
+.contenido-contadora {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  padding: 1rem 0 1.5rem;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .layout-contadora {
+    grid-template-columns: 1fr;
+    padding: 3.5rem 0.85rem 1.25rem;
+  }
+}

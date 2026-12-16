@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inicio Contadora — Carnes Rebarato</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/variables.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/layout/sidebar.css">
+  <link rel="stylesheet" href="../../css/layout/app_layout.css">
+  <link rel="stylesheet" href="../../css/paginas/contadora.css">
+</head>
+<body class="pagina-contadora">
+
+  <div class="layout-contadora">
+    <!-- Sidebar modular definitivo -->
+    <div id="sidebar-root"></div>
+
+    <!-- Contenido principal -->
+    <main class="contenido-contadora">
+      <header class="banner-bienvenida">
+        <span class="etiqueta-modulo">INICIO</span>
+        <h1 class="saludo-usuario">
+          <span class="texto-rojo">BIENVENID@,</span>
+          <span id="nombre-usuario-contadora">CONTADORA</span>
+        </h1>
+      </header>
+
+      <!-- 4 KPIs -->
+      <section class="grid-kpis" aria-label="Indicadores principales">
+        <article class="tarjeta-kpi kpi-verde">
+          <div class="kpi-header">
+            <span>TOTAL RECAUDADO HOY</span>
+            <span class="punto punto-verde"></span>
+          </div>
+          <p id="kpi-recaudado" class="kpi-valor">$0</p>
+          <span id="kpi-sedes" class="kpi-sub texto-verde">CONSOLIDADO 0 SEDES</span>
+        </article>
+
+        <article class="tarjeta-kpi kpi-rojo">
+          <div class="kpi-header">
+            <span>DESCUADRES REPORTADOS</span>
+            <span class="punto punto-rojo"></span>
+          </div>
+          <p id="kpi-descuadres" class="kpi-valor texto-rojo">$0</p>
+          <span id="kpi-turnos-dif" class="kpi-sub texto-rojo">0 TURNOS CON DIFERENCIA</span>
+        </article>
+
+        <article class="tarjeta-kpi kpi-amarillo">
+          <div class="kpi-header">
+            <span>PAGOS PENDIENTES</span>
+            <span class="punto punto-amarillo"></span>
+          </div>
+          <p id="kpi-pagos" class="kpi-valor">$0</p>
+          <span id="kpi-deudas-pagar" class="kpi-sub texto-amarillo">0 DEUDAS POR PAGAR</span>
+        </article>
+
+        <article class="tarjeta-kpi kpi-azul">
+          <div class="kpi-header">
+            <span>DEUDAS CLIENTES</span>
+            <span class="punto punto-azul"></span>
+          </div>
+          <p id="kpi-deudas-clientes" class="kpi-valor">$0</p>
+          <span id="kpi-clientes-pagar" class="kpi-sub texto-azul">0 CLIENTES POR PAGAR</span>
+        </article>
+      </section>
+
+      <!-- Paneles inferiores -->
+      <section class="grid-paneles">
+        <article class="panel-datos">
+          <header class="panel-header-rojo">
+            <h2>Cuentas por Pagar Próximas</h2>
+            <a href="./cxp.html" class="enlace-expandir" title="Ver todas">↗</a>
+          </header>
+          <div id="lista-cxp" class="panel-cuerpo"></div>
+        </article>
+
+        <article class="panel-datos">
+          <header class="panel-header-rojo">
+            <h2>Auditorías Pendientes</h2>
+            <a href="./cuadre_sede.html" class="enlace-expandir" title="Ver todas">↗</a>
+          </header>
+          <div class="panel-cuerpo tabla-scroll">
+            <table class="tabla-auditorias">
+              <thead>
+                <tr>
+                  <th>Sede / Cajero</th>
+                  <th>Declarado</th>
+                  <th>Contado</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="cuerpo-auditorias"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal 1: Aprobar Arqueo -->
+  <div id="modal-arqueo" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-contadora">
+      <header class="modal-header-rojo">
+        <h3>Auditorías Pendientes</h3>
+        <button type="button" class="btn-cerrar-modal" data-cerrar="modal-arqueo">✕</button>
+      </header>
+      <form id="form-arqueo" class="modal-cuerpo">
+        <input type="hidden" id="arqueo-id-remesa">
+
+        <div class="resumen-caja-roja">
+          <div class="fila-resumen"><span>Identificador:</span><strong id="arqueo-identificador">—</strong></div>
+          <div class="fila-resumen"><span>Sede / Cajero:</span><strong id="arqueo-sede-cajero">—</strong></div>
+          <div class="fila-resumen"><span>Efectivo declarado en sobre:</span><strong id="arqueo-declarado" class="texto-rojo">$0</strong></div>
+        </div>
+
+        <label class="label-rojo" for="arqueo-contado">Efectivo Físico Contado ($COP)</label>
+        <input type="number" id="arqueo-contado" class="input-borde-rojo" min="0" step="100" required>
+
+        <div id="caja-diferencia" class="barra-diferencia dif-exacta">
+          <span>Diferencia</span>
+          <strong id="arqueo-diferencia">$ 0</strong>
+        </div>
+
+        <label class="label-rojo" for="arqueo-nota">Nota Auditoría</label>
+        <input type="text" id="arqueo-nota" class="input-borde-rojo" placeholder="Sobre sellado sin alteraciones...">
+
+        <p id="error-arqueo" class="mensaje-error oculto"></p>
+
+        <div class="acciones-modal">
+          <button type="button" class="btn-gris" data-cerrar="modal-arqueo">Cancelar</button>
+          <button type="submit" id="btn-submit-arqueo" class="btn-rojo">Aprobar Arqueo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Registrar Abono CXP -->
+  <div id="modal-abono" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-contadora">
+      <header class="modal-header-rojo">
+        <h3>Registrar Abono o Pago CXP</h3>
+        <button type="button" class="btn-cerrar-modal" data-cerrar="modal-abono">✕</button>
+      </header>
+      <form id="form-abono" class="modal-cuerpo">
+        <input type="hidden" id="abono-id-factura">
+
+        <div class="resumen-caja-roja">
+          <div class="fila-resumen"><span>Proveedor:</span><strong id="abono-proveedor">—</strong></div>
+          <div class="fila-resumen"><span>Factura / Referencia:</span><strong id="abono-factura">—</strong></div>
+          <hr class="divisor-suave">
+          <div class="fila-resumen"><span>Saldo Pendiente Actual:</span><strong id="abono-saldo" class="texto-rojo">$0</strong></div>
+        </div>
+
+        <label class="label-rojo" for="abono-monto">Monto a abonar ($ COP) *</label>
+        <input type="number" id="abono-monto" class="input-borde-rojo" min="1" step="100" placeholder="0" required>
+        <small class="texto-ayuda">Puede ingresar un abono parcial o el total de la deuda.</small>
+
+        <label class="label-rojo" for="abono-medio">Origen del Dinero (Medio) *</label>
+        <select id="abono-medio" class="select-rojo" required>
+          <option value="Transferencia Bancaria">Transferencia Bancaria</option>
+          <option value="Efectivo">Efectivo</option>
+          <option value="Consignación">Consignación</option>
+          <option value="Nequi / Daviplata">Nequi / Daviplata</option>
+        </select>
+
+        <p id="error-abono" class="mensaje-error oculto"></p>
+
+        <div class="acciones-modal">
+          <button type="button" class="btn-gris" data-cerrar="modal-abono">Cancelar</button>
+          <button type="submit" id="btn-submit-abono" class="btn-rojo">Registrar Abono</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/contadora/panel.js"></script>
+</body>
+</html>
