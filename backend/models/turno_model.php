@@ -165,22 +165,155 @@ class TurnoModel
         ];
     }
 
-    public static function marcarPendienteArqueo(PDO $pdo, int $idTurno, ?string $observacion): bool
+    public static function obtenerUltimoEfectivoFinalPorCaja(PDO $pdo, int $idCaja): ?array
     {
-        $stmt = $pdo->prepare(
-            "UPDATE turnos_caja
-             SET estado_turno = 'pendiente_arqueo',
-                 fecha_hora_cierre = NOW(),
-                 observacion_cierre = :observacion
-             WHERE id_turno_caja = :id_turno
-               AND estado_turno = 'abierto'"
-        );
-        $stmt->execute([
-            ':observacion' => $observacion,
-            ':id_turno' => $idTurno,
-        ]);
+        $sql = "SELECT
+                    t.id_turno_caja AS id_turno,
+                    t.fecha_hora_cierre AS fecha_cierre,
+                    t.estado_turno AS estado,
+                    t.monto_base_inicial AS base_inicial,
+                    COALESCE(mov.total_efectivo, 0) AS ingresos_efectivo,
+                    COALESCE(mov.total_salidas, 0) AS salidas_efectivo,
+                    (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0)) AS efectivo_esperado,
+                    r.monto_declarado AS efectivo_declarado,
+                    r.monto_recibido AS efectivo_contado,
+                    r.monto_diferencia_remesa AS diferencia,
+                    COALESCE(
+                        r.monto_recibido,
+                        r.monto_declarado,
+                        (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0))
+                    ) AS efectivo_final_caja
+                FROM turnos_caja t
+                LEFT JOIN (
+                    SELECT
+                        id_turno_caja,
+                        COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'EFECTIVO' THEN monto_movimiento ELSE 0 END), 0) AS total_efectivo,
+                        COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'SALIDA' THEN monto_movimiento ELSE 0 END), 0) AS total_salidas
+                    FROM movimientos_turno_caja
+                    WHERE UPPER(estado_registro) = 'ACTIVO'
+                    GROUP BY id_turno_caja
+                ) mov ON mov.id_turno_caja = t.id_turno_caja
+                LEFT JOIN remesas_efectivo_caja r
+                    ON r.id_turno_caja = t.id_turno_caja
+                   AND UPPER(r.estado_registro) = 'ACTIVO'
+                WHERE t.id_caja = :id_caja
+                  AND t.estado_turno IN ('pendiente_arqueo', 'cerrado')
+                ORDER BY COALESCE(t.fecha_hora_cierre, t.fecha_hora_apertura) DESC, t.id_turno_caja DESC
+                LIMIT 1";
 
-        return $stmt->rowCount() > 0;
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([':id_caja' => $idCaja]);
+        $fila = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $fila ?: null;
+    }
+
+    public static function marcarPendienteArqueo(
+        PDO $pdo,
+        int $idTurno,
+        ?string $observacion,
+        ?float $efectivoDeclarado = null
+    ): bool {
+        $transaccionPropia = !$pdo->inTransaction();
+        if ($transaccionPropia) {
+            $pdo->beginTransaction();
+        }
+
+        try {
+            $stmtTurno = $pdo->prepare(
+                "SELECT id_turno_caja, id_usuario_apertura, monto_base_inicial
+                 FROM turnos_caja
+                 WHERE id_turno_caja = :id_turno
+                   AND estado_turno = 'abierto'
+                 FOR UPDATE"
+            );
+            $stmtTurno->execute([':id_turno' => $idTurno]);
+            $turno = $stmtTurno->fetch(PDO::FETCH_ASSOC);
+
+            if (!$turno) {
+                if ($transaccionPropia) {
+                    $pdo->rollBack();
+                }
+                return false;
+            }
+
+            $resumen = self::obtenerResumenMovimientosTurno($pdo, $idTurno);
+            $efectivoEsperado = round(
+                (float) $turno['monto_base_inicial']
+                + (float) $resumen['efectivo']
+                - (float) $resumen['salidas'],
+                2
+            );
+            $montoDeclaradoFinal = $efectivoDeclarado !== null
+                ? round($efectivoDeclarado, 2)
+                : $efectivoEsperado;
+
+            $stmtUpd = $pdo->prepare(
+                "UPDATE turnos_caja
+                 SET estado_turno = 'pendiente_arqueo',
+                     fecha_hora_cierre = NOW(),
+                     observacion_cierre = :observacion
+                 WHERE id_turno_caja = :id_turno
+                   AND estado_turno = 'abierto'"
+            );
+            $stmtUpd->execute([
+                ':observacion' => $observacion,
+                ':id_turno' => $idTurno,
+            ]);
+
+            // Registrar la remesa de efectivo si aún no existe para este turno
+            $stmtExiste = $pdo->prepare(
+                "SELECT id_remesa_efectivo
+                 FROM remesas_efectivo_caja
+                 WHERE id_turno_caja = :id_turno
+                   AND UPPER(estado_registro) = 'ACTIVO'
+                 LIMIT 1"
+            );
+            $stmtExiste->execute([':id_turno' => $idTurno]);
+
+            if ($stmtExiste->fetchColumn() === false) {
+                $numeroSobre = 'REM-' . str_pad((string) $idTurno, 4, '0', STR_PAD_LEFT);
+                $stmtRemesa = $pdo->prepare(
+                    "INSERT INTO remesas_efectivo_caja (
+                        id_turno_caja,
+                        id_usuario_entrega,
+                        numero_sobre,
+                        monto_declarado,
+                        observacion_entrega,
+                        fecha_hora_declaracion,
+                        estado_verificacion,
+                        estado_registro
+                    ) VALUES (
+                        :id_turno,
+                        :id_usuario,
+                        :numero_sobre,
+                        :monto_declarado,
+                        :observacion,
+                        NOW(),
+                        'PENDIENTE',
+                        'ACTIVO'
+                    )"
+                );
+                $stmtRemesa->execute([
+                    ':id_turno' => $idTurno,
+                    ':id_usuario' => (int) $turno['id_usuario_apertura'],
+                    ':numero_sobre' => $numeroSobre,
+                    ':monto_declarado' => $montoDeclaradoFinal,
+                    ':observacion' => $observacion !== '' ? $observacion : null,
+                ]);
+            }
+
+            if ($transaccionPropia) {
+                $pdo->commit();
+            }
+
+            return true;
+        } catch (Throwable $e) {
+            if ($transaccionPropia && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public static function listarHistorialCierres(PDO $pdo, ?int $idUsuario = null, int $limite = 30): array
@@ -201,22 +334,40 @@ class TurnoModel
                     t.fecha_hora_cierre AS fecha_cierre,
                     t.observacion_cierre,
                     t.estado_turno AS estado,
-                    COUNT(m.id_movimiento_turno) AS total_movimientos,
-                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'TRANSFERENCIA' THEN m.monto_movimiento ELSE 0 END), 0) AS total_transferencias,
-                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'EFECTIVO' THEN m.monto_movimiento ELSE 0 END), 0) AS total_efectivo,
-                    COALESCE(SUM(CASE WHEN UPPER(m.tipo_movimiento) = 'SALIDA' THEN m.monto_movimiento ELSE 0 END), 0) AS total_salidas
+                    COALESCE(mov.total_movimientos, 0) AS total_movimientos,
+                    COALESCE(mov.total_transferencias, 0) AS total_transferencias,
+                    COALESCE(mov.total_efectivo, 0) AS total_efectivo,
+                    COALESCE(mov.total_salidas, 0) AS total_salidas,
+                    (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0)) AS efectivo_esperado,
+                    r.monto_declarado AS efectivo_declarado,
+                    r.monto_recibido AS efectivo_contado,
+                    r.monto_diferencia_remesa AS diferencia,
+                    COALESCE(
+                        r.monto_recibido,
+                        r.monto_declarado,
+                        (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0))
+                    ) AS efectivo_final_caja,
+                    COALESCE(r.estado_verificacion, 'PENDIENTE') AS estado_verificacion
                 FROM turnos_caja t
                 INNER JOIN cajas c ON c.id_caja = t.id_caja
                 INNER JOIN sedes s ON s.id_sede = c.id_sede
                 INNER JOIN usuarios u ON u.id_usuario = t.id_usuario_apertura
-                LEFT JOIN movimientos_turno_caja m
-                    ON m.id_turno_caja = t.id_turno_caja AND m.estado_registro = 'activo'
+                LEFT JOIN (
+                    SELECT
+                        id_turno_caja,
+                        COUNT(id_movimiento_turno) AS total_movimientos,
+                        COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'TRANSFERENCIA' THEN monto_movimiento ELSE 0 END), 0) AS total_transferencias,
+                        COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'EFECTIVO' THEN monto_movimiento ELSE 0 END), 0) AS total_efectivo,
+                        COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'SALIDA' THEN monto_movimiento ELSE 0 END), 0) AS total_salidas
+                    FROM movimientos_turno_caja
+                    WHERE UPPER(estado_registro) = 'ACTIVO'
+                    GROUP BY id_turno_caja
+                ) mov ON mov.id_turno_caja = t.id_turno_caja
+                LEFT JOIN remesas_efectivo_caja r
+                    ON r.id_turno_caja = t.id_turno_caja
+                   AND UPPER(r.estado_registro) = 'ACTIVO'
                 WHERE t.estado_turno IN ('pendiente_arqueo', 'cerrado')
                   {$filtroUsuario}
-                GROUP BY
-                    t.id_turno_caja, t.id_caja, c.nombre_caja, s.id_sede, s.nombre_sede,
-                    t.id_usuario_apertura, u.nombre_completo, t.monto_base_inicial,
-                    t.fecha_hora_apertura, t.fecha_hora_cierre, t.observacion_cierre, t.estado_turno
                 ORDER BY COALESCE(t.fecha_hora_cierre, t.fecha_hora_apertura) DESC
                 LIMIT {$limiteSeguro}";
 

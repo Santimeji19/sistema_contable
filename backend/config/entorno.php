@@ -34,4 +34,5 @@ function env(string $clave, ?string $defecto = null): ?string
 {
     $valor = getenv($clave);
     return ($valor === false || $valor === '') ? $defecto : $valor;
-}
+} 
+<?php>

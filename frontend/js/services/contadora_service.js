@@ -4,11 +4,17 @@ export async function obtenerDashboardContadora() {
   return peticionApi('/api/contadora/inicio');
 }
 
-export async function aprobarArqueoRemesa({ id_remesa_efectivo, monto_recibido, observacion_auditoria = '' }) {
+export async function aprobarArqueoRemesa({
+  id_remesa_efectivo = 0,
+  id_turno_caja = 0,
+  monto_recibido,
+  observacion_auditoria = ''
+}) {
   return peticionApi('/api/contadora/arqueos/aprobar', {
     metodo: 'POST',
     cuerpo: {
-      id_remesa_efectivo: Number(id_remesa_efectivo),
+      id_remesa_efectivo: Number(id_remesa_efectivo || 0),
+      id_turno_caja: Number(id_turno_caja || 0),
       monto_recibido: Number(monto_recibido),
       observacion_auditoria
     }

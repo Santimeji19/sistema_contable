@@ -22,19 +22,21 @@ final class ContadoraInicioController
         $entrada = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
 
         $idRemesa = (int) ($entrada['id_remesa_efectivo'] ?? 0);
+        $idTurnoCaja = (int) ($entrada['id_turno_caja'] ?? 0);
         $montoRecibido = isset($entrada['monto_recibido']) ? (float) $entrada['monto_recibido'] : -1;
         $nota = trim((string) ($entrada['observacion_auditoria'] ?? ''));
 
-        if ($idRemesa <= 0 || $montoRecibido < 0) {
+        if (($idRemesa <= 0 && $idTurnoCaja <= 0) || $montoRecibido < 0) {
             responderError('Datos inválidos para aprobar el arqueo.', 400);
         }
 
         try {
             $resultado = ContadoraInicioModel::aprobarArqueo(
                 $idRemesa,
+                $idTurnoCaja,
                 $montoRecibido,
                 $nota,
-                (int) $usuario['id_usuario']
+                (int) ($usuario['id_usuario'] ?? $usuario['sub'] ?? 0)
             );
             responderExito($resultado, 'Arqueo aprobado correctamente.');
         } catch (RuntimeException $e) {
@@ -62,7 +64,7 @@ final class ContadoraInicioController
                 $montoAbonar,
                 $medioPago,
                 $observacion,
-                (int) $usuario['id_usuario']
+                (int) ($usuario['id_usuario'] ?? $usuario['sub'] ?? 0)
             );
             responderExito($resultado, 'Abono registrado correctamente.');
         } catch (RuntimeException $e) {

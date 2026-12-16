@@ -8,20 +8,86 @@ final class ContadoraInicioModel
     {
         $pdo = ConexionBD::obtener();
 
-        // 1. KPI: Total recaudado hoy (remesas declaradas hoy)
-        $sqlRecaudo = "
+        // 1. Turnos cerrados o pendientes con su cálculo real de efectivo (sin reiniciar por fecha)
+        $sqlAuditorias = "
             SELECT
-                COALESCE(SUM(COALESCE(r.monto_recibido, r.monto_declarado)), 0) AS total_recaudado,
-                COUNT(DISTINCT c.id_sede) AS total_sedes
-            FROM remesas_efectivo_caja r
-            INNER JOIN turnos_caja t ON t.id_turno_caja = r.id_turno_caja
+                r.id_remesa_efectivo,
+                t.id_turno_caja,
+                t.id_caja,
+                c.id_sede,
+                COALESCE(NULLIF(r.numero_sobre, ''), CONCAT('TUR-', LPAD(t.id_turno_caja, 4, '0'))) AS identificador,
+                s.nombre_sede,
+                c.nombre_caja,
+                u.nombre_completo AS cajero,
+                t.monto_base_inicial AS base_inicial,
+                COALESCE(mov.total_efectivo, 0) AS ingresos_efectivo,
+                COALESCE(mov.total_salidas, 0) AS salidas_efectivo,
+                COALESCE(mov.total_transferencias, 0) AS transferencias,
+                (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0)) AS efectivo_esperado,
+                COALESCE(
+                    r.monto_declarado,
+                    (t.monto_base_inicial + COALESCE(mov.total_efectivo, 0) - COALESCE(mov.total_salidas, 0))
+                ) AS monto_declarado,
+                r.monto_recibido,
+                r.monto_diferencia_remesa,
+                COALESCE(r.estado_verificacion, 'PENDIENTE') AS estado_verificacion,
+                r.observacion_auditoria,
+                COALESCE(r.fecha_hora_declaracion, t.fecha_hora_cierre, t.fecha_hora_apertura) AS fecha_hora_declaracion,
+                t.estado_turno
+            FROM turnos_caja t
             INNER JOIN cajas c ON c.id_caja = t.id_caja
-            WHERE UPPER(r.estado_registro) = 'ACTIVO'
-              AND DATE(r.fecha_hora_declaracion) = CURDATE()
+            INNER JOIN sedes s ON s.id_sede = c.id_sede
+            INNER JOIN usuarios u ON u.id_usuario = t.id_usuario_apertura
+            LEFT JOIN (
+                SELECT
+                    id_turno_caja,
+                    COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'EFECTIVO' THEN monto_movimiento ELSE 0 END), 0) AS total_efectivo,
+                    COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'SALIDA' THEN monto_movimiento ELSE 0 END), 0) AS total_salidas,
+                    COALESCE(SUM(CASE WHEN UPPER(tipo_movimiento) = 'TRANSFERENCIA' THEN monto_movimiento ELSE 0 END), 0) AS total_transferencias
+                FROM movimientos_turno_caja
+                WHERE UPPER(estado_registro) = 'ACTIVO'
+                GROUP BY id_turno_caja
+            ) mov ON mov.id_turno_caja = t.id_turno_caja
+            LEFT JOIN remesas_efectivo_caja r
+                ON r.id_turno_caja = t.id_turno_caja
+               AND UPPER(r.estado_registro) = 'ACTIVO'
+            WHERE t.estado_turno IN ('pendiente_arqueo', 'cerrado')
+            ORDER BY
+                CASE WHEN COALESCE(UPPER(r.estado_verificacion), 'PENDIENTE') = 'PENDIENTE' THEN 0 ELSE 1 END ASC,
+                COALESCE(t.fecha_hora_cierre, t.fecha_hora_apertura) DESC
+            LIMIT 20
         ";
-        $recaudo = $pdo->query($sqlRecaudo)->fetch(PDO::FETCH_ASSOC) ?: ['total_recaudado' => 0, 'total_sedes' => 0];
+        $auditorias = $pdo->query($sqlAuditorias)->fetchAll(PDO::FETCH_ASSOC);
 
-        // 2. KPI: Descuadres reportados
+        // 2. KPI Efectivo disponible en caja (pendientes de arqueo; si no hay pendientes, último cierre de cada caja)
+        $pendientes = array_filter(
+            $auditorias,
+            static fn(array $a): bool => strtoupper((string) $a['estado_verificacion']) === 'PENDIENTE'
+        );
+
+        $totalEfectivoCaja = 0.0;
+        $sedesConEfectivo = [];
+
+        if ($pendientes !== []) {
+            foreach ($pendientes as $p) {
+                $totalEfectivoCaja += (float) $p['monto_declarado'];
+                $sedesConEfectivo[(int) $p['id_sede']] = true;
+            }
+        } else {
+            // Conserva el último cierre confirmado por cada caja (no vuelve a $0 a las 7:00 a.m.)
+            $vistosPorCaja = [];
+            foreach ($auditorias as $a) {
+                $idCaja = (int) $a['id_caja'];
+                if (isset($vistosPorCaja[$idCaja])) {
+                    continue;
+                }
+                $vistosPorCaja[$idCaja] = true;
+                $totalEfectivoCaja += (float) ($a['monto_recibido'] ?? $a['monto_declarado']);
+                $sedesConEfectivo[(int) $a['id_sede']] = true;
+            }
+        }
+
+        // 3. KPI Descuadres reportados
         $sqlDescuadres = "
             SELECT
                 COALESCE(SUM(r.monto_diferencia_remesa), 0) AS total_descuadre,
@@ -33,7 +99,7 @@ final class ContadoraInicioModel
         ";
         $descuadres = $pdo->query($sqlDescuadres)->fetch(PDO::FETCH_ASSOC) ?: ['total_descuadre' => 0, 'turnos_con_diferencia' => 0];
 
-        // 3. KPI: Pagos pendientes (CXP)
+        // 4. KPI Pagos pendientes (CXP)
         $sqlCxpKpi = "
             SELECT
                 COALESCE(SUM(monto_bruto_facturado - monto_descuento_acumulado - monto_abonado_acumulado), 0) AS total_pendiente,
@@ -44,7 +110,7 @@ final class ContadoraInicioModel
         ";
         $cxpKpi = $pdo->query($sqlCxpKpi)->fetch(PDO::FETCH_ASSOC) ?: ['total_pendiente' => 0, 'cantidad_facturas' => 0];
 
-        // 4. KPI: Deudas clientes (CXC)
+        // 5. KPI Deudas clientes (CXC)
         $sqlCxcKpi = "
             SELECT
                 COALESCE(SUM(saldo_cliente), 0) AS total_deudas,
@@ -66,7 +132,7 @@ final class ContadoraInicioModel
         ";
         $cxcKpi = $pdo->query($sqlCxcKpi)->fetch(PDO::FETCH_ASSOC) ?: ['total_deudas' => 0, 'clientes_con_deuda' => 0];
 
-        // 5. Panel izquierdo: Cuentas por Pagar Próximas
+        // 6. Cuentas por Pagar Próximas
         $sqlCxpLista = "
             SELECT
                 fp.id_factura_proveedor,
@@ -90,37 +156,10 @@ final class ContadoraInicioModel
         ";
         $cuentasPorPagar = $pdo->query($sqlCxpLista)->fetchAll(PDO::FETCH_ASSOC);
 
-        // 6. Panel derecho: Auditorías Pendientes y recientes
-        $sqlAuditorias = "
-            SELECT
-                r.id_remesa_efectivo,
-                r.id_turno_caja,
-                COALESCE(NULLIF(r.numero_sobre, ''), CONCAT('REM-', LPAD(r.id_remesa_efectivo, 4, '0'))) AS identificador,
-                s.nombre_sede,
-                u.nombre_completo AS cajero,
-                r.monto_declarado,
-                r.monto_recibido,
-                r.monto_diferencia_remesa,
-                r.estado_verificacion,
-                r.observacion_auditoria,
-                r.fecha_hora_declaracion
-            FROM remesas_efectivo_caja r
-            INNER JOIN turnos_caja t ON t.id_turno_caja = r.id_turno_caja
-            INNER JOIN cajas c ON c.id_caja = t.id_caja
-            INNER JOIN sedes s ON s.id_sede = c.id_sede
-            INNER JOIN usuarios u ON u.id_usuario = r.id_usuario_entrega
-            WHERE UPPER(r.estado_registro) = 'ACTIVO'
-            ORDER BY
-                CASE WHEN UPPER(r.estado_verificacion) = 'PENDIENTE' THEN 0 ELSE 1 END ASC,
-                r.fecha_hora_declaracion DESC
-            LIMIT 15
-        ";
-        $auditorias = $pdo->query($sqlAuditorias)->fetchAll(PDO::FETCH_ASSOC);
-
         return [
             'kpis' => [
-                'total_recaudado_hoy' => (float) $recaudo['total_recaudado'],
-                'sedes_consolidadas' => (int) $recaudo['total_sedes'],
+                'total_recaudado_hoy' => round($totalEfectivoCaja, 2),
+                'sedes_consolidadas' => count($sedesConEfectivo),
                 'descuadres_reportados' => (float) $descuadres['total_descuadre'],
                 'turnos_con_diferencia' => (int) $descuadres['turnos_con_diferencia'],
                 'pagos_pendientes' => (float) $cxpKpi['total_pendiente'],
@@ -135,6 +174,7 @@ final class ContadoraInicioModel
 
     public static function aprobarArqueo(
         int $idRemesa,
+        int $idTurnoCaja,
         float $montoRecibido,
         string $notaAuditoria,
         int $idUsuarioAuditor
@@ -143,59 +183,140 @@ final class ContadoraInicioModel
         $pdo->beginTransaction();
 
         try {
-            $stmt = $pdo->prepare("
-                SELECT id_remesa_efectivo, monto_declarado, estado_verificacion
-                FROM remesas_efectivo_caja
-                WHERE id_remesa_efectivo = :id AND UPPER(estado_registro) = 'ACTIVO'
-                FOR UPDATE
+            $remesa = null;
+
+            if ($idRemesa > 0) {
+                $stmt = $pdo->prepare("
+                    SELECT id_remesa_efectivo, id_turno_caja, monto_declarado, estado_verificacion
+                    FROM remesas_efectivo_caja
+                    WHERE id_remesa_efectivo = :id AND UPPER(estado_registro) = 'ACTIVO'
+                    FOR UPDATE
+                ");
+                $stmt->execute([':id' => $idRemesa]);
+                $remesa = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+            }
+
+            if ($remesa) {
+                if (strtoupper((string) $remesa['estado_verificacion']) !== 'PENDIENTE') {
+                    throw new RuntimeException('Esta remesa ya fue auditada anteriormente.');
+                }
+
+                $idTurnoFinal = (int) $remesa['id_turno_caja'];
+                $declarado = (float) $remesa['monto_declarado'];
+                $diferencia = round($montoRecibido - $declarado, 2);
+                $estado = $diferencia < 0 ? 'FALTANTE' : ($diferencia > 0 ? 'SOBRANTE' : 'EXACTO');
+
+                $upd = $pdo->prepare("
+                    UPDATE remesas_efectivo_caja
+                    SET monto_recibido = :recibido,
+                        monto_diferencia_remesa = :diferencia,
+                        estado_verificacion = :estado,
+                        id_usuario_auditor = :auditor,
+                        observacion_auditoria = :nota,
+                        fecha_hora_auditoria = NOW()
+                    WHERE id_remesa_efectivo = :id
+                ");
+                $upd->execute([
+                    ':recibido' => $montoRecibido,
+                    ':diferencia' => $diferencia,
+                    ':estado' => $estado,
+                    ':auditor' => $idUsuarioAuditor,
+                    ':nota' => $notaAuditoria !== '' ? $notaAuditoria : null,
+                    ':id' => $idRemesa,
+                ]);
+            } else {
+                // Cierre anterior que aún no tenía registro en remesas_efectivo_caja: se audita con el conteo físico real
+                if ($idTurnoCaja <= 0) {
+                    throw new RuntimeException('No se indicó la remesa ni el turno a auditar.');
+                }
+
+                $stmtTurno = $pdo->prepare("
+                    SELECT id_turno_caja, id_usuario_apertura, monto_base_inicial, fecha_hora_cierre, estado_turno
+                    FROM turnos_caja
+                    WHERE id_turno_caja = :id_turno
+                    FOR UPDATE
+                ");
+                $stmtTurno->execute([':id_turno' => $idTurnoCaja]);
+                $turno = $stmtTurno->fetch(PDO::FETCH_ASSOC);
+
+                if (!$turno) {
+                    throw new RuntimeException('El turno indicado no existe.');
+                }
+
+                $resumen = TurnoModel::obtenerResumenMovimientosTurno($pdo, $idTurnoCaja);
+                $declarado = round(
+                    (float) $turno['monto_base_inicial']
+                    + (float) $resumen['efectivo']
+                    - (float) $resumen['salidas'],
+                    2
+                );
+                $diferencia = round($montoRecibido - $declarado, 2);
+                $estado = $diferencia < 0 ? 'FALTANTE' : ($diferencia > 0 ? 'SOBRANTE' : 'EXACTO');
+                $numeroSobre = 'REM-' . str_pad((string) $idTurnoCaja, 4, '0', STR_PAD_LEFT);
+
+                $ins = $pdo->prepare("
+                    INSERT INTO remesas_efectivo_caja (
+                        id_turno_caja,
+                        id_usuario_entrega,
+                        numero_sobre,
+                        monto_declarado,
+                        fecha_hora_declaracion,
+                        estado_verificacion,
+                        id_usuario_auditor,
+                        monto_recibido,
+                        monto_diferencia_remesa,
+                        observacion_auditoria,
+                        fecha_hora_auditoria,
+                        estado_registro
+                    ) VALUES (
+                        :id_turno,
+                        :id_usuario_entrega,
+                        :numero_sobre,
+                        :declarado,
+                        COALESCE(:fecha_cierre, NOW()),
+                        :estado,
+                        :auditor,
+                        :recibido,
+                        :diferencia,
+                        :nota,
+                        NOW(),
+                        'ACTIVO'
+                    )
+                ");
+                $ins->execute([
+                    ':id_turno' => $idTurnoCaja,
+                    ':id_usuario_entrega' => (int) $turno['id_usuario_apertura'],
+                    ':numero_sobre' => $numeroSobre,
+                    ':declarado' => $declarado,
+                    ':fecha_cierre' => $turno['fecha_hora_cierre'],
+                    ':estado' => $estado,
+                    ':auditor' => $idUsuarioAuditor,
+                    ':recibido' => $montoRecibido,
+                    ':diferencia' => $diferencia,
+                    ':nota' => $notaAuditoria !== '' ? $notaAuditoria : null,
+                ]);
+                $idRemesa = (int) $pdo->lastInsertId();
+                $idTurnoFinal = $idTurnoCaja;
+            }
+
+            // Marcar el turno como cerrado definitivamente
+            $updTurno = $pdo->prepare("
+                UPDATE turnos_caja
+                SET estado_turno = 'cerrado'
+                WHERE id_turno_caja = :id_turno
+                  AND estado_turno = 'pendiente_arqueo'
             ");
-            $stmt->execute([':id' => $idRemesa]);
-            $remesa = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$remesa) {
-                throw new RuntimeException('La remesa no existe o fue anulada.');
-            }
-
-            if (strtoupper((string) $remesa['estado_verificacion']) !== 'PENDIENTE') {
-                throw new RuntimeException('Esta remesa ya fue auditada anteriormente.');
-            }
-
-            $declarado = (float) $remesa['monto_declarado'];
-            $diferencia = round($montoRecibido - $declarado, 2);
-
-            $estado = 'EXACTO';
-            if ($diferencia < 0) {
-                $estado = 'FALTANTE';
-            } elseif ($diferencia > 0) {
-                $estado = 'SOBRANTE';
-            }
-
-            $upd = $pdo->prepare("
-                UPDATE remesas_efectivo_caja
-                SET monto_recibido = :recibido,
-                    monto_diferencia_remesa = :diferencia,
-                    estado_verificacion = :estado,
-                    id_usuario_auditor = :auditor,
-                    observacion_auditoria = :nota,
-                    fecha_hora_auditoria = NOW()
-                WHERE id_remesa_efectivo = :id
-            ");
-            $upd->execute([
-                ':recibido' => $montoRecibido,
-                ':diferencia' => $diferencia,
-                ':estado' => $estado,
-                ':auditor' => $idUsuarioAuditor,
-                ':nota' => $notaAuditoria !== '' ? $notaAuditoria : null,
-                ':id' => $idRemesa,
-            ]);
+            $updTurno->execute([':id_turno' => $idTurnoFinal]);
 
             $pdo->commit();
 
             return [
                 'id_remesa_efectivo' => $idRemesa,
+                'id_turno_caja' => $idTurnoFinal,
                 'monto_declarado' => $declarado,
                 'monto_recibido' => $montoRecibido,
                 'monto_diferencia_remesa' => $diferencia,
+                'efectivo_final_caja' => $montoRecibido,
                 'estado_verificacion' => $estado,
             ];
         } catch (Throwable $e) {
