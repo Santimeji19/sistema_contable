@@ -5,6 +5,7 @@ import {
   aprobarArqueoRemesa,
   registrarAbonoFactura
 } from '../../services/contadora_service.js';
+import { escaparHtml, bloquearEmojisEnInputs } from '../../utils/formato.js';
 
 let facturasCache = [];
 let auditoriasCache = [];
@@ -56,13 +57,13 @@ function renderizarCxp(lista) {
     return `
       <div class="fila-cxp">
         <div>
-          <div class="cxp-titulo">${f.proveedor} ${badge}</div>
-          <div class="cxp-sub">Guía: ${f.numero_factura_remision} • ${f.nombre_sede}</div>
+          <div class="cxp-titulo">${escaparHtml(f.proveedor)} ${badge}</div>
+          <div class="cxp-sub">Guía: ${escaparHtml(f.numero_factura_remision)} • ${escaparHtml(f.nombre_sede)}</div>
         </div>
         <div class="cxp-derecha">
           <span class="cxp-sub">Saldo Pendiente</span>
           <strong class="texto-rojo">${formatearCOP(f.saldo_pendiente)}</strong>
-          <button type="button" class="btn-accion-sm" data-abonar="${f.id_factura_proveedor}">Abonar</button>
+          <button type="button" class="btn-accion-sm" data-abonar="${Number(f.id_factura_proveedor)}">Abonar</button>
         </div>
       </div>
     `;
@@ -83,16 +84,20 @@ function renderizarAuditorias(lista) {
     if (estado === 'FALTANTE') badge = '<span class="badge-estado badge-falta">Falta</span>';
     if (estado === 'SOBRANTE') badge = '<span class="badge-estado badge-sobra">Sobra</span>';
 
+    const declaradoNum = Number(a.monto_declarado || 0);
+    const claseDeclarado = declaradoNum < 0 ? 'texto-rojo' : 'texto-verde';
     const contadoTexto = a.monto_recibido !== null ? formatearCOP(a.monto_recibido) : '—';
+    const claseContado = Number(a.monto_diferencia_remesa || 0) < 0 ? 'texto-rojo' : 'texto-verde';
+
     const accion = estado === 'PENDIENTE'
-      ? `<button type="button" class="btn-accion-sm" data-verificar="${a.id_remesa_efectivo}">Verificar</button>`
+      ? `<button type="button" class="btn-accion-sm" data-verificar="${Number(a.id_turno_caja)}">Verificar</button>`
       : '<span class="texto-verde">✓ Auditado</span>';
 
     return `
       <tr>
-        <td><strong>${a.nombre_sede}</strong><br><small>${a.cajero}</small></td>
-        <td class="texto-verde">${formatearCOP(a.monto_declarado)}</td>
-        <td class="${Number(a.monto_diferencia_remesa || 0) < 0 ? 'texto-rojo' : 'texto-verde'}">${contadoTexto}</td>
+        <td><strong>${escaparHtml(a.nombre_sede)}</strong><br><small>${escaparHtml(a.cajero)}</small></td>
+        <td class="${claseDeclarado}">${formatearCOP(declaradoNum)}</td>
+        <td class="${claseContado}">${contadoTexto}</td>
         <td>${badge}</td>
         <td>${accion}</td>
       </tr>
@@ -125,7 +130,8 @@ async function cargarDatos() {
     renderizarCxp(facturasCache);
     renderizarAuditorias(auditoriasCache);
   } catch (error) {
-    document.getElementById('lista-cxp').innerHTML = `<p class="vacio-panel texto-rojo">${error.message}</p>`;
+    document.getElementById('lista-cxp').innerHTML =
+      `<p class="vacio-panel texto-rojo">${escaparHtml(error.message)}</p>`;
   }
 }
 
@@ -138,6 +144,7 @@ async function inicializar() {
   }
 
   inicializarSidebar('inicio');
+  bloquearEmojisEnInputs();
 
   document.getElementById('nombre-usuario-contadora').textContent =
     (sesion.usuario.nombre_completo || sesion.usuario.nombre_usuario || 'CONTADORA').toUpperCase();
@@ -146,10 +153,13 @@ async function inicializar() {
     btn.addEventListener('click', () => cerrarModal(btn.dataset.cerrar));
   });
 
+  // Delegación de eventos para botón Abonar (CXP)
   document.getElementById('lista-cxp').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-abonar]');
     if (!btn) return;
-    facturaSeleccionada = facturasCache.find((f) => Number(f.id_factura_proveedor) === Number(btn.dataset.abonar));
+    facturaSeleccionada = facturasCache.find(
+      (f) => Number(f.id_factura_proveedor) === Number(btn.dataset.abonar)
+    );
     if (!facturaSeleccionada) return;
 
     document.getElementById('abono-id-factura').value = facturaSeleccionada.id_factura_proveedor;
@@ -162,17 +172,23 @@ async function inicializar() {
     abrirModal('modal-abono');
   });
 
+  // Delegación de eventos para botón Verificar (Arqueo)
   document.getElementById('cuerpo-auditorias').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-verificar]');
     if (!btn) return;
-    remesaSeleccionada = auditoriasCache.find((a) => Number(a.id_remesa_efectivo) === Number(btn.dataset.verificar));
+    remesaSeleccionada = auditoriasCache.find(
+      (a) => Number(a.id_turno_caja) === Number(btn.dataset.verificar)
+    );
     if (!remesaSeleccionada) return;
 
-    document.getElementById('arqueo-id-remesa').value = remesaSeleccionada.id_remesa_efectivo;
+    const declaradoNum = Number(remesaSeleccionada.monto_declarado || 0);
+    document.getElementById('arqueo-id-remesa').value = remesaSeleccionada.id_remesa_efectivo || 0;
     document.getElementById('arqueo-identificador').textContent = remesaSeleccionada.identificador;
-    document.getElementById('arqueo-sede-cajero').textContent = `${remesaSeleccionada.nombre_sede} — ${remesaSeleccionada.cajero}`;
-    document.getElementById('arqueo-declarado').textContent = formatearCOP(remesaSeleccionada.monto_declarado);
-    document.getElementById('arqueo-contado').value = remesaSeleccionada.monto_declarado;
+    document.getElementById('arqueo-sede-cajero').textContent =
+      `${remesaSeleccionada.nombre_sede} — ${remesaSeleccionada.cajero}`;
+    document.getElementById('arqueo-declarado').textContent = formatearCOP(declaradoNum);
+    // Nunca precargar un valor negativo en un sobre físico
+    document.getElementById('arqueo-contado').value = Math.max(0, declaradoNum);
     document.getElementById('arqueo-nota').value = '';
     document.getElementById('error-arqueo').classList.add('oculto');
     actualizarDiferenciaModal();
@@ -181,6 +197,7 @@ async function inicializar() {
 
   document.getElementById('arqueo-contado').addEventListener('input', actualizarDiferenciaModal);
 
+  // Submit Arqueo
   document.getElementById('form-arqueo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('error-arqueo');
@@ -190,7 +207,8 @@ async function inicializar() {
 
     try {
       await aprobarArqueoRemesa({
-        id_remesa_efectivo: document.getElementById('arqueo-id-remesa').value,
+        id_remesa_efectivo: remesaSeleccionada?.id_remesa_efectivo || 0,
+        id_turno_caja: remesaSeleccionada?.id_turno_caja || 0,
         monto_recibido: document.getElementById('arqueo-contado').value,
         observacion_auditoria: document.getElementById('arqueo-nota').value.trim()
       });
@@ -204,6 +222,7 @@ async function inicializar() {
     }
   });
 
+  // Submit Abono CXP
   document.getElementById('form-abono').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('error-abono');
