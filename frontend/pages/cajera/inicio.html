@@ -160,19 +160,19 @@
       <form id="form-cxc" class="cuerpo-modal-figma">
         <div class="grupo-campo-modal">
           <label for="cxc-cliente">Cliente deudor *</label>
-          <input type="text" id="cxc-cliente" placeholder="Ej: cxc mamona" required>
+          <input type="text" maxlength="120" id="cxc-cliente" placeholder="Ej: cxc mamona" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="cxc-factura">N° Factura *</label>
-          <input type="text" id="cxc-factura" placeholder="Ej: 217671" required>
+          <input type="text" maxlength="60" id="cxc-factura" placeholder="Ej: 217671" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="cxc-monto">Monto fiado (COP) *</label>
-          <input type="text" id="cxc-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+          <input type="text" maxlength="13" id="cxc-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="cxc-saldo-favor">Saldo a Favor (COP)</label>
-          <input type="text" id="cxc-saldo-favor" inputmode="numeric" class="campo-cop" placeholder="$ 0">
+          <input type="text" maxlength="13" id="cxc-saldo-favor" inputmode="numeric" class="campo-cop" placeholder="$ 0">
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -202,11 +202,11 @@
         </div>
         <div class="grupo-campo-modal">
           <label for="transf-monto">Monto (COP) *</label>
-          <input type="text" id="transf-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+          <input type="text" maxlength="13" id="transf-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="transf-obs">Observación</label>
-          <input type="text" id="transf-obs" placeholder="Ej: 50mil en nequi">
+          <input type="text" maxlength="255" id="transf-obs" placeholder="Ej: 50mil en nequi">
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -234,11 +234,11 @@
         </div>
         <div class="grupo-campo-modal">
           <label for="efec-monto">Monto (COP) *</label>
-          <input type="text" id="efec-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+          <input type="text" maxlength="13" id="efec-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="efec-obs">Observación</label>
-          <input type="text" id="efec-obs" placeholder="Ej: Abono en efectivo">
+          <input type="text" maxlength="255" id="efec-obs" placeholder="Ej: Abono en efectivo">
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -267,15 +267,15 @@
         </div>
         <div class="grupo-campo-modal">
           <label for="salida-monto">Monto (COP) *</label>
-          <input type="text" id="salida-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+          <input type="text" maxlength="13" id="salida-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="salida-beneficiario">Beneficiario *</label>
-          <input type="text" id="salida-beneficiario" placeholder="Ej: Administración sede" required>
+          <input type="text" maxlength="120" id="salida-beneficiario" placeholder="Ej: Administración sede" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="salida-obs">Observación cajera</label>
-          <input type="text" id="salida-obs" placeholder="Ej: Salida de angie">
+          <input type="text" maxlength="255" id="salida-obs" placeholder="Ej: Salida de angie">
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -311,15 +311,15 @@
         </div>
         <div class="grupo-campo-modal">
           <label for="carne-peso">Peso (Kg) *</label>
-          <input type="text" id="carne-peso" placeholder="Ej: 30 kg" required>
+          <input type="text" maxlength="20" id="carne-peso" placeholder="Ej: 30 kg" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="carne-corte">Corte (Pieza) *</label>
-          <input type="text" id="carne-corte" placeholder="Ej: Espinazo" required>
+          <input type="text" maxlength="80" id="carne-corte" placeholder="Ej: Espinazo" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="carne-obs">Observación</label>
-          <input type="text" id="carne-obs" placeholder="Ej: Salida para la 26">
+          <input type="text" maxlength="255" id="carne-obs" placeholder="Ej: Salida para la 26">
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -339,15 +339,15 @@
       <form id="form-factura-proveedores" class="cuerpo-modal-figma">
         <div class="grupo-campo-modal">
           <label for="prov-nombre">Proveedor *</label>
-          <input type="text" id="prov-nombre" placeholder="Ej: Santipollo S.A.S." required>
+          <input type="text" maxlength="150" id="prov-nombre" placeholder="Ej: Santipollo S.A.S." required>
         </div>
         <div class="grupo-campo-modal">
           <label for="prov-factura">N° Factura / Remisión *</label>
-          <input type="text" id="prov-factura" placeholder="Ej: RM-4290" required>
+          <input type="text" maxlength="60" id="prov-factura" placeholder="Ej: RM-4290" required>
         </div>
         <div class="grupo-campo-modal">
           <label for="prov-monto">Monto (COP) *</label>
-          <input type="text" id="prov-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
+          <input type="text" maxlength="13" id="prov-monto" inputmode="numeric" class="campo-cop" placeholder="$ 0" required>
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>
@@ -368,7 +368,7 @@
         <div id="detalle-traslado-novedad" class="caja-detalle-novedad"></div>
         <div class="grupo-campo-modal">
           <label for="novedad-observacion">Observación</label>
-          <input type="text" id="novedad-observacion" placeholder="Ej: No llego con el peso correcto" required>
+          <input type="text" maxlength="255" id="novedad-observacion" placeholder="Ej: No llego con el peso correcto" required>
         </div>
         <div class="botones-modal-figma">
           <button type="button" class="btn-modal-cancelar" data-cerrar-modal>✕</button>

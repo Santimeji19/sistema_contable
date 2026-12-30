@@ -10,6 +10,7 @@ cargarEntorno(__DIR__ . '/../.env');
 
 require_once __DIR__ . '/../utils/respuesta.php';
 require_once __DIR__ . '/../utils/jwt.php';
+require_once __DIR__ . '/../utils/validador.php';
 require_once __DIR__ . '/../config/conexion.php';
 require_once __DIR__ . '/../middlewares/autenticacion_middleware.php';
 require_once __DIR__ . '/../services/notificacion_service.php';
@@ -22,7 +23,6 @@ require_once __DIR__ . '/../models/movimiento_model.php';
 require_once __DIR__ . '/../models/traslado_model.php';
 require_once __DIR__ . '/../models/notificacion_model.php';
 require_once __DIR__ . '/../models/contadora_inicio_model.php';
-
 
 // Controladores
 require_once __DIR__ . '/../controllers/autenticacion_controller.php';
@@ -48,7 +48,7 @@ match (true) {
         ConexionBD::obtener()->query('SELECT 1');
         responderExito(['estado' => 'conectado'], 'Conexión a TiDB Cloud operativa.');
     })(),
-    
+
     // Contadora — Módulo 1 (Inicio)
     $metodo === 'GET' && $ruta === '/api/contadora/inicio' => ContadoraInicioController::obtenerDashboard(),
     $metodo === 'POST' && $ruta === '/api/contadora/arqueos/aprobar' => ContadoraInicioController::aprobarArqueo(),

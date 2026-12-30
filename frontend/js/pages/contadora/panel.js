@@ -153,7 +153,6 @@ async function inicializar() {
     btn.addEventListener('click', () => cerrarModal(btn.dataset.cerrar));
   });
 
-  // Delegación de eventos para botón Abonar (CXP)
   document.getElementById('lista-cxp').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-abonar]');
     if (!btn) return;
@@ -172,7 +171,6 @@ async function inicializar() {
     abrirModal('modal-abono');
   });
 
-  // Delegación de eventos para botón Verificar (Arqueo)
   document.getElementById('cuerpo-auditorias').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-verificar]');
     if (!btn) return;
@@ -187,7 +185,6 @@ async function inicializar() {
     document.getElementById('arqueo-sede-cajero').textContent =
       `${remesaSeleccionada.nombre_sede} — ${remesaSeleccionada.cajero}`;
     document.getElementById('arqueo-declarado').textContent = formatearCOP(declaradoNum);
-    // Nunca precargar un valor negativo en un sobre físico
     document.getElementById('arqueo-contado').value = Math.max(0, declaradoNum);
     document.getElementById('arqueo-nota').value = '';
     document.getElementById('error-arqueo').classList.add('oculto');
@@ -197,7 +194,6 @@ async function inicializar() {
 
   document.getElementById('arqueo-contado').addEventListener('input', actualizarDiferenciaModal);
 
-  // Submit Arqueo
   document.getElementById('form-arqueo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('error-arqueo');
@@ -222,7 +218,6 @@ async function inicializar() {
     }
   });
 
-  // Submit Abono CXP
   document.getElementById('form-abono').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errEl = document.getElementById('error-abono');

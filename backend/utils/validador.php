@@ -10,6 +10,25 @@ final class Validador
         return preg_match('/[\p{Extended_Pictographic}\p{So}\x{200D}\x{FE0F}]/u', $texto) === 1;
     }
 
+    /** Rechaza etiquetas HTML/JS y patrones comunes de inyección SQL */
+    public static function contieneInyeccion(string $texto): bool
+    {
+        $patrones = [
+            '/<\s*\/?\s*(script|iframe|img|svg|object|embed|style|link)/i',
+            '/on\w+\s*=/i',
+            '/\b(union\s+select|drop\s+table|delete\s+from|truncate\s+table|insert\s+into|alter\s+table|exec\s*\(|sleep\s*\()\b/i',
+            '/(--|\/\*|\*\/)/',
+        ];
+
+        foreach ($patrones as $patron) {
+            if (preg_match($patron, $texto) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Valida textos generales (nombres, observaciones, notas de auditoría) */
     public static function textoSeguro(string $texto, string $campo, int $max = 255, bool $requerido = false): string
     {
@@ -31,7 +50,10 @@ final class Validador
             responderError("El campo {$campo} no permite emojis ni símbolos especiales.", 400);
         }
 
-        // Exige al menos una letra o número (bloquea entradas como "0|0" solo con separadores raros o "|")
+        if (self::contieneInyeccion($limpio)) {
+            responderError("El campo {$campo} contiene texto o comandos no permitidos.", 400);
+        }
+
         if (preg_match('/[|<>{}`~^]/u', $limpio) === 1 || preg_match('/[\p{L}\p{N}]/u', $limpio) !== 1) {
             responderError("El campo {$campo} contiene caracteres no permitidos.", 400);
         }
@@ -57,5 +79,29 @@ final class Validador
         }
 
         return $limpio;
+    }
+
+    /** Valida que un monto sea numérico, positivo (o 0 si se permite) y no supere el tope permitido */
+    public static function montoValido(
+        mixed $valor,
+        string $campo,
+        float $minimo = 0.0,
+        float $maximo = 50000000.0
+    ): float {
+        if (!is_numeric($valor)) {
+            responderError("El campo {$campo} debe ser un número válido.", 400);
+        }
+
+        $monto = round((float) $valor, 2);
+
+        if ($monto < $minimo) {
+            responderError("El campo {$campo} no puede ser menor a $" . number_format($minimo, 0, ',', '.') . '.', 400);
+        }
+
+        if ($monto > $maximo) {
+            responderError("El campo {$campo} supera el límite máximo permitido ($" . number_format($maximo, 0, ',', '.') . ').', 400);
+        }
+
+        return $monto;
     }
 }

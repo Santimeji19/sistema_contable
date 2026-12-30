@@ -28,13 +28,18 @@ final class ContadoraInicioController
 
         $idRemesa = (int) ($entrada['id_remesa_efectivo'] ?? 0);
         $idTurnoCaja = (int) ($entrada['id_turno_caja'] ?? 0);
-        $montoRecibido = isset($entrada['monto_recibido']) ? (float) $entrada['monto_recibido'] : -1;
 
-        if (($idRemesa <= 0 && $idTurnoCaja <= 0) || $montoRecibido < 0) {
-            responderError('Datos inválidos para aprobar el arqueo.', 400);
+        if ($idRemesa <= 0 && $idTurnoCaja <= 0) {
+            responderError('Debes indicar la remesa o el turno a auditar.', 400);
         }
 
-        // Bloquea emojis, caracteres raros e intentos de inyección en la nota
+        $montoRecibido = Validador::montoValido(
+            $entrada['monto_recibido'] ?? null,
+            'Efectivo físico contado',
+            0.0,
+            50000000.0
+        );
+
         $nota = Validador::textoSeguro(
             (string) ($entrada['observacion_auditoria'] ?? ''),
             'Nota de auditoría',
@@ -46,7 +51,7 @@ final class ContadoraInicioController
             $resultado = ContadoraInicioModel::aprobarArqueo(
                 $idRemesa,
                 $idTurnoCaja,
-                round($montoRecibido, 2),
+                $montoRecibido,
                 $nota,
                 $idUsuario
             );
@@ -67,13 +72,17 @@ final class ContadoraInicioController
         $entrada = json_decode(file_get_contents('php://input') ?: '{}', true) ?: [];
 
         $idFactura = (int) ($entrada['id_factura_proveedor'] ?? 0);
-        $montoAbonar = (float) ($entrada['monto_abonar'] ?? 0);
-
-        if ($idFactura <= 0 || $montoAbonar <= 0) {
-            responderError('Debes indicar la factura y un monto mayor a 0.', 400);
+        if ($idFactura <= 0) {
+            responderError('Debes indicar la factura a abonar.', 400);
         }
 
-        // Valida medio de pago y observación contra emojis e inyección
+        $montoAbonar = Validador::montoValido(
+            $entrada['monto_abonar'] ?? null,
+            'Monto a abonar',
+            1.0,
+            50000000.0
+        );
+
         $medioPago = Validador::textoSeguro(
             (string) ($entrada['medio_pago'] ?? ''),
             'Medio de pago',
@@ -91,7 +100,7 @@ final class ContadoraInicioController
         try {
             $resultado = ContadoraInicioModel::registrarAbonoCxp(
                 $idFactura,
-                round($montoAbonar, 2),
+                $montoAbonar,
                 $medioPago,
                 $observacion,
                 $idUsuario
