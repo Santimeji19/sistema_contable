@@ -12,7 +12,7 @@ final class CuadreController
     public static function listar(): void
     {
         self::autenticarContadora();
-        $turnos = CuadresModel::listarTurnosParaCuadre(100);
+        $turnos = CuadreModel::listarTurnosParaCuadre(100);
         responderExito($turnos, 'Turnos cargados para cuadre.');
     }
 
@@ -24,7 +24,7 @@ final class CuadreController
             responderError('Debes indicar el turno a consultar.', 400);
         }
 
-        $detalle = CuadresModel::obtenerDetalleMovimientos($idTurno);
+        $detalle = CuadreModel::obtenerDetalleMovimientos($idTurno);
         responderExito($detalle, 'Detalle de movimientos cargado.');
     }
 
@@ -52,7 +52,7 @@ final class CuadreController
         );
 
         try {
-            $resultado = CuadresModel::liquidarTurno($idTurno, $idRemesa, $ventaPos, $idUsuario);
+            $resultado = CuadreModel::liquidarTurno($idTurno, $idRemesa, $ventaPos, $idUsuario);
             responderExito($resultado, 'Turno liquidado correctamente.');
         } catch (RuntimeException $e) {
             responderError($e->getMessage(), 422);
