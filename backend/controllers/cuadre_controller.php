@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class CuadresController
+final class CuadreController
 {
     private static function autenticarContadora(): array
     {

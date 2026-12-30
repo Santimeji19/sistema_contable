@@ -25,12 +25,6 @@ require_once __DIR__ . '/../models/notificacion_model.php';
 require_once __DIR__ . '/../models/contadora_inicio_model.php';
 require_once __DIR__ . '/../models/cuadre_model.php';
 
-
-// Dentro del match:
-$metodo === 'GET' && $ruta === '/api/contadora/cuadres' => CuadresController::listar(),
-$metodo === 'GET' && $ruta === '/api/contadora/cuadres/detalle' => CuadresController::detalleTurno(),
-$metodo === 'POST' && $ruta === '/api/contadora/cuadres/liquidar' => CuadresController::liquidar(),
-
 // Controladores
 require_once __DIR__ . '/../controllers/autenticacion_controller.php';
 require_once __DIR__ . '/../controllers/turno_controller.php';
@@ -62,6 +56,11 @@ match (true) {
     $metodo === 'POST' && $ruta === '/api/contadora/arqueos/aprobar' => ContadoraInicioController::aprobarArqueo(),
     $metodo === 'POST' && $ruta === '/api/contadora/cxp/abonar' => ContadoraInicioController::registrarAbonoCxp(),
 
+    // Contadora — Módulo 2 (Cuadres de Turno)
+    $metodo === 'GET' && $ruta === '/api/contadora/cuadres' => CuadreController::listar(),
+    $metodo === 'GET' && $ruta === '/api/contadora/cuadres/detalle' => CuadreController::detalleTurno(),
+    $metodo === 'POST' && $ruta === '/api/contadora/cuadres/liquidar' => CuadreController::liquidar(),
+    
     // Autenticación
     $metodo === 'POST' && $ruta === '/api/auth/login' => AutenticacionController::login(),
 
@@ -89,12 +88,6 @@ match (true) {
     $metodo === 'GET' && $ruta === '/api/notificaciones/resumen' => NotificacionController::resumenPolling(),
     $metodo === 'POST' && $ruta === '/api/notificaciones/leer-todas' => NotificacionController::marcarTodasLeidas(),
     $metodo === 'POST' && $ruta === '/api/notificaciones/leer' => NotificacionController::marcarUnaLeida(),
-
-
-    // Dentro del match:
-    $metodo === 'GET' && $ruta === '/api/contadora/cuadres' => CuadreController::listar(),
-    $metodo === 'GET' && $ruta === '/api/contadora/cuadres/detalle' => CuadreController::detalleTurno(),
-    $metodo === 'POST' && $ruta === '/api/contadora/cuadres/liquidar' => CuadreController::liquidar(),
 
     default => responderError("Ruta no encontrada: {$metodo} {$ruta}", 404),
 };

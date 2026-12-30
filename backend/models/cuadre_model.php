@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class CuadresModel
+final class CuadreModel
 {
     public static function listarTurnosParaCuadre(int $limite = 100): array
     {
