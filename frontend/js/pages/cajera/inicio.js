@@ -19,8 +19,15 @@ import {
   obtenerResumenNotificaciones,
   marcarTodasNotificacionesLeidas
 } from '../../services/notificaciones_carne_service.js';
+import {
+  escaparHtml,
+  bloquearEmojisEnInputs,
+  contieneEmojis,
+  esReferenciaValida
+} from '../../utils/formato.js';
 
 const INTERVALO_POLLING_MS = 30000;
+const MONTO_MAXIMO_COP = 50000000;
 
 function formatearCOP(valor) {
   return `$ ${new Intl.NumberFormat('es-CO').format(Number(valor || 0))}`;
@@ -163,6 +170,9 @@ async function inicializarInicioCajera() {
     return;
   }
 
+  // Bloquear emojis en tiempo real en todos los campos de texto y textareas
+  bloquearEmojisEnInputs();
+
   const elSede = document.getElementById('nombre-sede');
   const elCaja = document.getElementById('nombre-caja');
   const elCajera = document.getElementById('nombre-cajera');
@@ -176,9 +186,13 @@ async function inicializarInicioCajera() {
   let trasladoSeleccionadoId = null;
   let pollingEnCurso = false;
 
+  // Formato COP con tope máximo en vivo
   document.querySelectorAll('.campo-cop').forEach((input) => {
     input.addEventListener('input', () => {
-      const numero = extraerNumero(input.value);
+      let numero = extraerNumero(input.value);
+      if (numero > MONTO_MAXIMO_COP) {
+        numero = MONTO_MAXIMO_COP;
+      }
       input.value = numero ? formatearCOP(numero) : '';
     });
   });
@@ -248,6 +262,14 @@ async function inicializarInicioCajera() {
       mostrarErrorEnFormulario(formCxc, 'Completa cliente, número de factura y un monto mayor a $0.');
       return;
     }
+    if (contieneEmojis(cliente) || !esReferenciaValida(factura)) {
+      mostrarErrorEnFormulario(formCxc, 'No se permiten emojis ni caracteres especiales en cliente o N° de factura.');
+      return;
+    }
+    if (monto > MONTO_MAXIMO_COP || saldo_favor > MONTO_MAXIMO_COP) {
+      mostrarErrorEnFormulario(formCxc, `El monto no puede superar ${formatearCOP(MONTO_MAXIMO_COP)}.`);
+      return;
+    }
 
     await ejecutarEnvioFormulario(
       formCxc,
@@ -267,6 +289,14 @@ async function inicializarInicioCajera() {
 
     if (!plataforma || monto <= 0) {
       mostrarErrorEnFormulario(formTransferencia, 'Selecciona la plataforma destino e ingresa un monto mayor a $0.');
+      return;
+    }
+    if (contieneEmojis(observacion)) {
+      mostrarErrorEnFormulario(formTransferencia, 'No se permiten emojis en la observación.');
+      return;
+    }
+    if (monto > MONTO_MAXIMO_COP) {
+      mostrarErrorEnFormulario(formTransferencia, `El monto no puede superar ${formatearCOP(MONTO_MAXIMO_COP)}.`);
       return;
     }
 
@@ -297,6 +327,14 @@ async function inicializarInicioCajera() {
       mostrarErrorEnFormulario(formEfectivo, 'Selecciona el concepto e ingresa un monto mayor a $0.');
       return;
     }
+    if (contieneEmojis(observacion)) {
+      mostrarErrorEnFormulario(formEfectivo, 'No se permiten emojis en la observación.');
+      return;
+    }
+    if (monto > MONTO_MAXIMO_COP) {
+      mostrarErrorEnFormulario(formEfectivo, `El monto no puede superar ${formatearCOP(MONTO_MAXIMO_COP)}.`);
+      return;
+    }
 
     await ejecutarEnvioFormulario(
       formEfectivo,
@@ -324,6 +362,14 @@ async function inicializarInicioCajera() {
 
     if (!categoria || !beneficiario || monto <= 0) {
       mostrarErrorEnFormulario(formSalidas, 'Completa categoría, beneficiario y un monto mayor a $0.');
+      return;
+    }
+    if (contieneEmojis(beneficiario) || contieneEmojis(observacion)) {
+      mostrarErrorEnFormulario(formSalidas, 'No se permiten emojis en beneficiario u observación.');
+      return;
+    }
+    if (monto > MONTO_MAXIMO_COP) {
+      mostrarErrorEnFormulario(formSalidas, `El monto no puede superar ${formatearCOP(MONTO_MAXIMO_COP)}.`);
       return;
     }
 
@@ -357,6 +403,10 @@ async function inicializarInicioCajera() {
       mostrarErrorEnFormulario(formEntradaSalida, 'Completa sede destino, peso y corte de carne.');
       return;
     }
+    if (contieneEmojis(peso) || contieneEmojis(corte) || contieneEmojis(observacion)) {
+      mostrarErrorEnFormulario(formEntradaSalida, 'No se permiten emojis en estos campos.');
+      return;
+    }
 
     await ejecutarEnvioFormulario(
       formEntradaSalida,
@@ -378,6 +428,14 @@ async function inicializarInicioCajera() {
       mostrarErrorEnFormulario(formFacturaProv, 'Completa proveedor, número de factura y monto.');
       return;
     }
+    if (contieneEmojis(proveedor) || !esReferenciaValida(factura)) {
+      mostrarErrorEnFormulario(formFacturaProv, 'No se permiten emojis ni caracteres especiales en proveedor o factura.');
+      return;
+    }
+    if (monto > MONTO_MAXIMO_COP) {
+      mostrarErrorEnFormulario(formFacturaProv, `El monto no puede superar ${formatearCOP(MONTO_MAXIMO_COP)}.`);
+      return;
+    }
 
     await ejecutarEnvioFormulario(
       formFacturaProv,
@@ -396,6 +454,10 @@ async function inicializarInicioCajera() {
     const observacion = document.getElementById('novedad-observacion')?.value.trim() || '';
     if (!observacion) {
       mostrarErrorEnFormulario(formNovedad, 'Describe la novedad encontrada.');
+      return;
+    }
+    if (contieneEmojis(observacion)) {
+      mostrarErrorEnFormulario(formNovedad, 'No se permiten emojis en la observación.');
       return;
     }
 
@@ -452,10 +514,10 @@ async function inicializarInicioCajera() {
         card.className = 'item-traslado';
         card.innerHTML = `
           <div class="fila-superior-traslado">
-            <span><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span></span>
-            <span class="pill-origen">DESDE ${t.sede_origen}</span>
+            <span><strong>${escaparHtml(t.producto)}</strong> — <span class="peso-rojo">${escaparHtml(t.cantidad)}</span></span>
+            <span class="pill-origen">DESDE ${escaparHtml(t.sede_origen)}</span>
           </div>
-          <p class="meta-traslado">Despachado: ${t.fecha_hora} por ${t.despachado_por}</p>
+          <p class="meta-traslado">Despachado: ${escaparHtml(t.fecha_hora)} por ${escaparHtml(t.despachado_por)}</p>
           <div class="acciones-traslado">
             <button type="button" class="btn-traslado-rechazar" aria-label="Reportar novedad">✕</button>
             <button type="button" class="btn-traslado-aprobar" aria-label="Confirmar recepción">✓</button>
@@ -467,8 +529,8 @@ async function inicializarInicioCajera() {
           const detalleEl = document.getElementById('detalle-traslado-novedad');
           if (detalleEl) {
             detalleEl.innerHTML = `
-              <div><strong>${t.producto}</strong> — <span class="peso-rojo">${t.cantidad}</span> (${t.sede_origen})</div>
-              <div>Despachado: ${t.fecha_hora} por ${t.despachado_por}</div>
+              <div><strong>${escaparHtml(t.producto)}</strong> — <span class="peso-rojo">${escaparHtml(t.cantidad)}</span> (${escaparHtml(t.sede_origen)})</div>
+              <div>Despachado: ${escaparHtml(t.fecha_hora)} por ${escaparHtml(t.despachado_por)}</div>
             `;
           }
           abrirModal(document.getElementById('modal-reportar-novedad'));
@@ -515,17 +577,17 @@ async function inicializarInicioCajera() {
           return `
             <article class="item-notificacion ${leida ? 'leida' : ''}">
               <div class="noti-cabecera">
-                <span>${n.titulo}</span>
-                <span>${n.fecha_hora}</span>
+                <span>${escaparHtml(n.titulo)}</span>
+                <span>${escaparHtml(n.fecha_hora)}</span>
               </div>
-              <p class="noti-producto">${n.detalle}</p>
-              <p class="noti-detalle">Registrado por: ${n.usuario_origen}</p>
+              <p class="noti-producto">${escaparHtml(n.detalle)}</p>
+              <p class="noti-detalle">Registrado por: ${escaparHtml(n.usuario_origen)}</p>
             </article>
           `;
         })
         .join('');
     } catch (error) {
-      contenedor.innerHTML = `<p class="texto-confirmacion">${error.message}</p>`;
+      contenedor.innerHTML = `<p class="texto-confirmacion">${escaparHtml(error.message)}</p>`;
     }
   }
 

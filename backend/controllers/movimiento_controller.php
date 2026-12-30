@@ -62,15 +62,11 @@ class MovimientoController
         $sesion = exigirAutenticacion(['Cajero']);
         $datos = leerCuerpoJson();
 
-        $cliente = trim((string) ($datos['cliente'] ?? ''));
-        $factura = trim((string) ($datos['factura'] ?? ''));
-        $monto = (float) ($datos['monto'] ?? 0);
-        $saldoFavor = max(0.0, (float) ($datos['saldo_favor'] ?? 0));
+        $cliente = Validador::textoSeguro((string) ($datos['cliente'] ?? ''), 'Cliente deudor', 120, true);
+        $factura = Validador::referenciaSegura((string) ($datos['factura'] ?? ''), 'N° Factura', 60, true);
+        $monto = Validador::montoValido($datos['monto'] ?? null, 'Monto fiado', 1.0, 50000000.0);
+        $saldoFavor = Validador::montoValido($datos['saldo_favor'] ?? 0, 'Saldo a favor', 0.0, 50000000.0);
         $codigoLocal = isset($datos['codigo_transaccion_local']) ? trim((string) $datos['codigo_transaccion_local']) : null;
-
-        if ($cliente === '' || $factura === '' || $monto <= 0) {
-            responderError('Completa cliente, número de factura y un monto mayor a 0.', 400);
-        }
 
         $pdo = ConexionBD::obtener();
         $turno = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
@@ -107,7 +103,9 @@ class MovimientoController
             $pdo->commit();
             responderExito(['id_operacion' => $idOperacion], 'CXC registrada correctamente.', 201);
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -118,15 +116,34 @@ class MovimientoController
         $datos = leerCuerpoJson();
 
         $tipo = strtoupper(trim((string) ($datos['tipo'] ?? '')));
-        $categoria = trim((string) ($datos['categoria'] ?? $datos['plataforma'] ?? $datos['concepto'] ?? ''));
-        $beneficiario = trim((string) ($datos['beneficiario'] ?? ''));
-        $monto = (float) ($datos['monto'] ?? 0);
-        $observacion = trim((string) ($datos['observacion'] ?? ''));
-        $codigoLocal = isset($datos['codigo_transaccion_local']) ? trim((string) $datos['codigo_transaccion_local']) : null;
-
-        if (!in_array($tipo, ['TRANSFERENCIA', 'EFECTIVO', 'SALIDA'], true) || $categoria === '' || $monto <= 0) {
-            responderError('Tipo de movimiento, categoría y monto mayor a 0 son obligatorios.', 400);
+        if (!in_array($tipo, ['TRANSFERENCIA', 'EFECTIVO', 'SALIDA'], true)) {
+            responderError('Tipo de movimiento no válido.', 400);
         }
+
+        $categoria = Validador::textoSeguro(
+            (string) ($datos['categoria'] ?? $datos['plataforma'] ?? $datos['concepto'] ?? ''),
+            'Categoría / Concepto',
+            60,
+            true
+        );
+
+        $beneficiario = Validador::textoSeguro(
+            (string) ($datos['beneficiario'] ?? ''),
+            'Beneficiario',
+            120,
+            $tipo === 'SALIDA'
+        );
+
+        $monto = Validador::montoValido($datos['monto'] ?? null, 'Monto', 1.0, 50000000.0);
+
+        $observacion = Validador::textoSeguro(
+            (string) ($datos['observacion'] ?? ''),
+            'Observación',
+            255,
+            false
+        );
+
+        $codigoLocal = isset($datos['codigo_transaccion_local']) ? trim((string) $datos['codigo_transaccion_local']) : null;
 
         $pdo = ConexionBD::obtener();
         $turno = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
@@ -134,11 +151,32 @@ class MovimientoController
             responderError('Debes tener un turno abierto para registrar movimientos.', 409);
         }
 
+        $idTurno = (int) $turno['id_turno'];
+
+        // Impedir que una salida deje el efectivo físico del turno en negativo
+        if ($tipo === 'SALIDA') {
+            $resumen = TurnoModel::obtenerResumenMovimientosTurno($pdo, $idTurno);
+            $efectivoDisponible = round(
+                (float) $turno['base_inicial']
+                + (float) $resumen['efectivo']
+                - (float) $resumen['salidas'],
+                2
+            );
+
+            if ($monto > $efectivoDisponible) {
+                responderError(
+                    'Saldo insuficiente en caja para registrar esta salida. Efectivo disponible: $'
+                    . number_format(max(0.0, $efectivoDisponible), 0, ',', '.') . '.',
+                    422
+                );
+            }
+        }
+
         $pdo->beginTransaction();
         try {
             $idMov = MovimientoModel::registrarMovimientoCaja(
                 $pdo,
-                (int) $turno['id_turno'],
+                $idTurno,
                 (int) $sesion['id_usuario'],
                 $tipo,
                 $categoria,
@@ -165,7 +203,9 @@ class MovimientoController
             $pdo->commit();
             responderExito(['id_movimiento' => $idMov], 'Movimiento registrado correctamente.', 201);
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -175,13 +215,9 @@ class MovimientoController
         $sesion = exigirAutenticacion(['Cajero']);
         $datos = leerCuerpoJson();
 
-        $proveedor = trim((string) ($datos['proveedor'] ?? ''));
-        $factura = trim((string) ($datos['factura'] ?? ''));
-        $monto = (float) ($datos['monto'] ?? 0);
-
-        if ($proveedor === '' || $factura === '' || $monto <= 0) {
-            responderError('Proveedor, número de factura y monto mayor a 0 son obligatorios.', 400);
-        }
+        $proveedor = Validador::textoSeguro((string) ($datos['proveedor'] ?? ''), 'Proveedor', 150, true);
+        $factura = Validador::referenciaSegura((string) ($datos['factura'] ?? ''), 'N° Factura / Remisión', 60, true);
+        $monto = Validador::montoValido($datos['monto'] ?? null, 'Monto', 1.0, 50000000.0);
 
         $pdo = ConexionBD::obtener();
         $turno = TurnoModel::obtenerTurnoAbiertoPorUsuario($pdo, (int) $sesion['id_usuario']);
@@ -216,7 +252,9 @@ class MovimientoController
             $pdo->commit();
             responderExito(['id_factura' => $idFactura], 'Factura de proveedor registrada.', 201);
         } catch (Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
