@@ -41,12 +41,19 @@ class TurnoController
         $datos = leerCuerpoJson();
 
         $idCaja = (int) ($datos['id_caja'] ?? 0);
-        $baseInicial = (float) ($datos['base_inicial'] ?? -1);
-        $codigoLocal = isset($datos['codigo_transaccion_local']) ? trim((string) $datos['codigo_transaccion_local']) : null;
-
-        if ($idCaja <= 0 || $baseInicial < 0) {
-            responderError('Selecciona una caja válida e ingresa una base inicial mayor o igual a 0.', 400);
+        if ($idCaja <= 0) {
+            responderError('Selecciona una caja válida.', 400);
         }
+
+        // Tope realista para la base inicial ($0 a $10.000.000 COP)
+        $baseInicial = Validador::montoValido(
+            $datos['base_inicial'] ?? null,
+            'Base inicial',
+            0.0,
+            10000000.0
+        );
+
+        $codigoLocal = isset($datos['codigo_transaccion_local']) ? trim((string) $datos['codigo_transaccion_local']) : null;
 
         $pdo = ConexionBD::obtener();
 
@@ -109,7 +116,25 @@ class TurnoController
     {
         $sesion = exigirAutenticacion(['Cajero']);
         $datos = leerCuerpoJson();
-        $observacion = trim((string) ($datos['observacion_cierre'] ?? ''));
+
+        // Bloquea emojis, etiquetas HTML e inyección SQL en la observación de cierre
+        $observacion = Validador::textoSeguro(
+            (string) ($datos['observacion_cierre'] ?? ''),
+            'Observación de cierre',
+            255,
+            false
+        );
+
+        // Si el frontend envía el efectivo físico declarado en el sobre, validarlo con tope
+        $efectivoDeclarado = null;
+        if (array_key_exists('efectivo_declarado', $datos) && $datos['efectivo_declarado'] !== null && $datos['efectivo_declarado'] !== '') {
+            $efectivoDeclarado = Validador::montoValido(
+                $datos['efectivo_declarado'],
+                'Efectivo declarado',
+                0.0,
+                50000000.0
+            );
+        }
 
         $pdo = ConexionBD::obtener();
 
@@ -123,11 +148,18 @@ class TurnoController
 
             $idTurno = (int) $turno['id_turno'];
             $resumen = TurnoModel::obtenerResumenMovimientosTurno($pdo, $idTurno);
+            $efectivoEsperado = round(
+                (float) $turno['base_inicial']
+                + (float) $resumen['efectivo']
+                - (float) $resumen['salidas'],
+                2
+            );
 
             $actualizado = TurnoModel::marcarPendienteArqueo(
                 $pdo,
                 $idTurno,
-                $observacion !== '' ? $observacion : null
+                $observacion !== '' ? $observacion : null,
+                $efectivoDeclarado
             );
 
             if (!$actualizado) {
@@ -139,7 +171,7 @@ class TurnoController
                 $pdo,
                 'CIERRE_TURNO',
                 'Turno pendiente de arqueo',
-                "{$sesion['nombre_completo']} cerró {$turno['nombre_caja']} ({$turno['nombre_sede']}). Movimientos: {$resumen['total_movimientos']}. Pendiente de arqueo.",
+                "{$sesion['nombre_completo']} cerró {$turno['nombre_caja']} ({$turno['nombre_sede']}). Movimientos: {$resumen['total_movimientos']}. Efectivo esperado: $" . number_format($efectivoEsperado, 0, ',', '.'),
                 'turnos_caja',
                 $idTurno,
                 (int) $sesion['id_usuario'],
@@ -153,6 +185,7 @@ class TurnoController
                 'id_turno' => $idTurno,
                 'estado' => 'pendiente_arqueo',
                 'fecha_cierre' => date('c'),
+                'efectivo_esperado' => $efectivoEsperado,
                 'resumen' => $resumen,
             ], 'Turno cerrado y enviado para arqueo.');
         } catch (Throwable $e) {
