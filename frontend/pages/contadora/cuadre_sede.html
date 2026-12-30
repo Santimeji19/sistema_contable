@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Liquidación y Cuadres de Turno — Carnes Rebarato</title>
+  <link rel="stylesheet" href="../../css/paginas/contadora.css">
+  <link rel="stylesheet" href="../../css/paginas/cuadre_sede.css">
+</head>
+<body class="fondo-gris-contadora">
+  <div class="layout-contadora">
+    <aside id="sidebar-contadora" class="sidebar-contadora"></aside>
+
+    <main class="contenido-principal">
+      <header class="encabezado-modulo">
+        <div class="titulo-modulo">
+          <span class="icono-modulo" aria-hidden="true">🧮</span>
+          <h1>Liquidación y Cuadres de Turno</h1>
+        </div>
+        <p class="subtitulo-modulo">Cruce matemático de Venta POS con operaciones reportadas por cajeros</p>
+      </header>
+
+      <!-- Filtros -->
+      <section class="barra-filtros-cuadres">
+        <div class="input-filtro-icono">
+          <input type="text" id="filtro-cajero" maxlength="80" placeholder="Nombre Cajero">
+          <span aria-hidden="true">🔍</span>
+        </div>
+        <div class="input-filtro-icono">
+          <input type="date" id="filtro-fecha" aria-label="Filtrar por fecha">
+        </div>
+      </section>
+
+      <!-- Tabla con scroll vertical y cabecera fija -->
+      <section class="tarjeta-tabla-cuadres">
+        <div class="tabla-scroll-cuadres">
+          <table class="tabla-cuadres">
+            <thead>
+              <tr>
+                <th>FECHA / TURNO</th>
+                <th>SEDE / CAJERO</th>
+                <th>ESTADO REMESA</th>
+                <th>LIQUIDACIÓN</th>
+                <th>ACCIONES</th>
+              </tr>
+            </thead>
+            <tbody id="cuerpo-cuadres">
+              <tr>
+                <td colspan="5" class="vacio-panel">Cargando turnos...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: Liquidación / Aprobación del Arqueo -->
+  <div id="modal-liquidar" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-liquidacion">
+      <header class="header-modal-rojo">
+        <div>
+          <h3>🧮 Liquidación De Turno</h3>
+          <p id="liq-subtitulo" class="subtitulo-modal">Sede — Cajera</p>
+        </div>
+        <button type="button" class="btn-cerrar-x" data-cerrar="modal-liquidar" aria-label="Cerrar">✕</button>
+      </header>
+
+      <form id="form-liquidar" class="cuerpo-modal-scroll">
+        <input type="hidden" id="liq-id-turno">
+        <input type="hidden" id="liq-id-remesa">
+
+        <h4 class="titulo-seccion-modal">Reporte Operativo (Gaveta)</h4>
+
+        <div class="grid-kpis-modal">
+          <div class="pill-valor pill-verde">
+            <span>Remesa Verificada:</span>
+            <strong id="liq-remesa">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-gris">
+            <span>Base final:</span>
+            <strong id="liq-base">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-rojo">
+            <span>Salidas:</span>
+            <strong id="liq-salidas">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-azul">
+            <span>Transferencia:</span>
+            <strong id="liq-transferencias">$ 0</strong>
+          </div>
+        </div>
+
+        <div class="pill-valor pill-amarillo ancho-total">
+          <span>Fiados CXC:</span>
+          <strong id="liq-cxc">$ 0</strong>
+        </div>
+
+        <div class="pill-valor pill-verde ancho-total">
+          <span>Total de efectivo en caja (Remesa + base):</span>
+          <strong id="liq-total-efectivo">$ 0</strong>
+        </div>
+
+        <div class="caja-input-pos">
+          <label for="liq-venta-pos">Ingresar Venta Bruta POS</label>
+          <input
+            type="text"
+            id="liq-venta-pos"
+            inputmode="numeric"
+            maxlength="14"
+            placeholder="EJ: $ 1.500.000"
+            required
+          >
+          <small>Digite el valor total de ventas emitido por la balanza/POS independiente.</small>
+        </div>
+
+        <div id="liq-barra-diferencia" class="barra-diferencia-cuadre dif-neutro">
+          <span>Diferencia Cuadre:</span>
+          <strong id="liq-diferencia">----</strong>
+        </div>
+
+        <!-- Detalle scrolleable de movimientos del turno -->
+        <details class="detalle-movs-turno">
+          <summary>Ver detalle de movimientos del turno (<span id="liq-total-movs">0</span>)</summary>
+          <div id="liq-lista-movs" class="lista-movs-scroll"></div>
+        </details>
+
+        <p id="error-liquidar" class="error-inline oculto"></p>
+
+        <div class="acciones-modal-liquidar">
+          <button type="button" class="btn-gris-modal" data-cerrar="modal-liquidar">Cancelar</button>
+          <button type="submit" id="btn-aprobar-arqueo" class="btn-rojo-modal">Aprobar Arqueo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Ver Resumen (Solo lectura) -->
+  <div id="modal-resumen" class="fondo-modal oculto" role="dialog" aria-modal="true">
+    <div class="modal-liquidacion">
+      <header class="header-modal-rojo">
+        <div>
+          <h3>🧮 Liquidación De Turno</h3>
+          <p id="res-subtitulo" class="subtitulo-modal">Sede — Cajera</p>
+        </div>
+        <button type="button" class="btn-cerrar-x" data-cerrar="modal-resumen" aria-label="Cerrar">✕</button>
+      </header>
+
+      <div class="cuerpo-modal-scroll">
+        <h4 class="titulo-seccion-modal">Reporte Operativo (Gaveta)</h4>
+
+        <div class="grid-kpis-modal">
+          <div class="pill-valor pill-verde">
+            <span>Remesa Verificada:</span>
+            <strong id="res-remesa">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-gris">
+            <span>Base final:</span>
+            <strong id="res-base">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-rojo">
+            <span>Salidas:</span>
+            <strong id="res-salidas">$ 0</strong>
+          </div>
+          <div class="pill-valor pill-azul">
+            <span>Transferencia:</span>
+            <strong id="res-transferencias">$ 0</strong>
+          </div>
+        </div>
+
+        <div class="pill-valor pill-amarillo ancho-total">
+          <span>Fiados CXC:</span>
+          <strong id="res-cxc">$ 0</strong>
+        </div>
+
+        <div class="pill-valor pill-verde ancho-total">
+          <span>Total de efectivo en caja (Remesa + base):</span>
+          <strong id="res-total-efectivo">$ 0</strong>
+        </div>
+
+        <div class="caja-input-pos">
+          <label>Venta Bruta POS Registrada</label>
+          <div id="res-venta-pos" class="valor-pos-lectura">$ 0</div>
+          <small>Valor total de ventas emitido por la balanza/POS independiente.</small>
+        </div>
+
+        <div id="res-barra-diferencia" class="barra-diferencia-cuadre dif-exacta">
+          <span>Diferencia Cuadre:</span>
+          <strong id="res-diferencia">$ 0</strong>
+        </div>
+
+        <div class="acciones-modal-liquidar">
+          <button type="button" class="btn-gris-modal ancho-total" data-cerrar="modal-resumen">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="../../js/pages/contadora/cuadre_sede.js"></script>
+</body>
+</html>
